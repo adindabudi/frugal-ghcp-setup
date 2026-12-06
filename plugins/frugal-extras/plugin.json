@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "frugal-extras",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Scripts instead of MCP servers: doc-to-md (a PDF or Office file to Markdown, for an FSD), docs-lookup (current docs, dependency versions, a vulnerability audit) and figma-export (frames as PNG and a px spec); the model may invoke these three, about 265 tokens per request. Also /correct, typed by you: a mistake corrected twice becomes a check.",
   "keywords": [
     "docs",

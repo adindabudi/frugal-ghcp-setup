@@ -30,7 +30,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import frugal_models  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 MARKETPLACE = "frugal-ghcp-setup"
 SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 PLUGIN_ROOT = "${PLUGIN_ROOT}"

@@ -3,7 +3,7 @@
 The plugins in `plugins/` share one version (`VERSION` in `tools/build_plugins.py`). Each entry says what changed for
 someone who installed them.
 
-## Unreleased
+## 0.1.2 - 2026-12-06
 
 - `frugal`: when the tests fail at the start of `/change` or `/fix-bug`, `change.py` names the first line that
   reports a failure. It used to take the first line with "error" or "fail" in it, which could be a test that had
