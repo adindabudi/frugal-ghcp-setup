@@ -33,7 +33,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 VIEW_LIMIT = 20480
 DEFAULT_BUDGET = 10000
 BUDGETS = {
-    "prd-to-release": 16000,
+    "prd-to-release": 17200,  # 16,680 bytes: one thing per question, list what answers changed (6 Dec 2026)
     "prd-author": 11500,
     "adr": 5300,
     "release-docs": 3600,

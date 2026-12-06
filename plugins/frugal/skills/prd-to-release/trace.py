@@ -9,8 +9,9 @@ no tokens beyond its short output.
 
     trace.py init     list the requirement IDs found in the PRD (read this first)
     trace.py show ID  one requirement in full (not cut at 90 characters) with what the design and architecture documents
-                      say about it: the frame sections it names (H03b) and the lines that name its ID; read this
-                      instead of viewing a big spec file, whose tool output is cut
+                      say about it: the frame sections it names (H03b) and the lines that name its ID, then the
+                      items of the source document that docs/source-map.md links to it; read this instead of
+                      viewing a big spec file, whose tool output is cut
     trace.py lint     spec readiness: requirements with no checkable example, vague words, no out-of-scope list, and
                       items of the source document not accounted for; --strict exits 1 while any of these is open (the
                       gate of a stage that writes the PRD)
@@ -1307,8 +1308,46 @@ def run_tests(root, command, budget=None):
     code, output = run_shell(command, root, wait)
     if code is None:
         return False, timeout_message(timeout, budget) if wait == timeout else budget_message(wait, timeout)
-    tail = [line[:300] for line in output.strip().splitlines()[-25:]]
-    return code == 0, "\n".join(tail)
+    return code == 0, output_excerpt(output, code == 0)
+
+
+TAIL_LINES = 25
+FAILED_LINE = re.compile(r"(?i)^\s*(?:not ok\b|fail(?:ed|ure|ures|ing)?\b|-{3} fail\b|\S*error\b|assert|traceback\b|"
+                         r"panicked\b|# fail [1-9]|\u2139 fail [1-9]|[\u2716\u2717\u00d7\u25cf]\s)")
+
+
+def indent_of(line):
+    return len(line) - len(line.lstrip())
+
+
+def output_excerpt(output, passed):
+    """What the agent reads of a test run: a short output whole; of a long failing one, the lines that name a failure
+    (with up to two more-indented lines under each, where a runner prints the error), then its last lines. The
+    failures nearest the end come first, since most runners end with a summary of them. A test script that cleaned up
+    after its tests (docker compose down) printed 25 lines after them, and the gate sent only those: the agent had to
+    ask the user which test had failed."""
+    lines = [line[:300] for line in output.strip().splitlines()]
+    if passed or len(lines) <= TAIL_LINES:
+        return "\n".join(lines[-TAIL_LINES:])
+    tail, room, keep = len(lines) - TAIL_LINES // 2, TAIL_LINES - TAIL_LINES // 2, set()
+    for i in reversed(range(tail)):
+        if len(keep) >= room:
+            break
+        if FAILED_LINE.match(lines[i]):
+            keep.add(i)
+            for j in range(i + 1, min(i + 3, tail)):
+                if not lines[j].strip() or indent_of(lines[j]) <= indent_of(lines[i]):
+                    break
+                keep.add(j)
+    if not keep:
+        return "\n".join(lines[-TAIL_LINES:])
+    out, last = [], -1
+    for i in sorted(keep)[-room:] + list(range(tail, len(lines))):
+        if i > last + 1:
+            out.append("[...]")
+        out.append(lines[i])
+        last = i
+    return "\n".join(out)
 
 
 def unc_folder(root):
@@ -1594,14 +1633,15 @@ def read_source_map(root, unread=None):
 
 def source_accounting(root, explicit=None):
     """What became of each item of the source documents, by docs/source-map.md: None without a source document, else
-    {files, items: [(file, line, section, text, kind or None)], problems: [text]}. kind is "requirement", "decision"
-    (out of scope, waiver, an ADR) or "not a requirement"."""
+    {files, items: [(file, line, section, text, kind or None)], problems: [text], links: {item index: [(map line,
+    IDs, the quote of a map line that is not a range)]}}. kind is "requirement", "decision" (out of scope, waiver, an
+    ADR) or "not a requirement"."""
     files = [f for f in source_files(root, explicit) if f.exists()]
     if not files:
         return None
     items = [[f, n, s, t, None] for f in files for n, s, t in source_items(f)]
     norms = [source_norm(i[3]) for i in items]
-    spec, problems = load_spec(root, None, "show"), []
+    spec, problems, links = load_spec(root, None, "show"), [], {}
     where, unread = SOURCE_MAP, []
     for number, first, last, target in read_source_map(root, unread):
         at = "%s:%d" % (where, number)
@@ -1645,9 +1685,11 @@ def source_accounting(root, explicit=None):
             # an item a requirement carries stays so, even when a range also passes over it
             if items[i][4] != "requirement":
                 items[i][4] = kind
+            if ids:
+                links.setdefault(i, []).append((number, ids, None if last else first))
     problems += ["%s:%d: not read as a map line: write - \"<words of the item, no double quote inside>\" -> <target>"
                  % (where, n) for n in unread]
-    return {"files": files, "items": items, "problems": problems}
+    return {"files": files, "items": items, "problems": problems, "links": links}
 
 
 SOURCE_HELP = ("Write one line per item in %s: - \"<3 or more words of the item, as written>\" -> FR-7, FR-9; or -> "
@@ -1959,6 +2001,49 @@ def cmd_plan(a, root):
 
 
 SHOW_CAP = 6000  # characters of one section that `show` prints; the rest is named by file and line, never cut silently
+SHOW_SOURCE = 4  # source items `show` prints for one requirement: a range of the source map can link a whole table
+SRC_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+SRC_WORD = re.compile(r"[^\W\d_]{4,}")
+
+
+def linked_source(acc, rid, block):
+    """([(source item, map line, quote)], how many more) for the items docs/source-map.md links to rid: the source's
+    own words next to the requirement, so a requirement that moved away from its source shows when it is read. In one
+    build an answer about where to run a load test turned the source's latency target for 200 participants into 10
+    games of 200 at once, and no chat that read the requirement afterwards saw the source's number. When a range
+    links more items than SHOW_SOURCE, those that share the requirement's numbers and, for their length, most of its
+    words come first."""
+    if not acc:
+        return [], 0
+    ids, found = set(with_parents(rid)), {}
+    for index in sorted(acc["links"]):
+        link = next(((n, quote) for n, targets, quote in acc["links"][index] if ids & set(targets)), None)
+        if link:
+            found[index] = link
+    chosen = sorted(found)
+    if len(chosen) > SHOW_SOURCE:
+        text = " ".join(block).replace(rid, " ")
+        numbers = {n for n in SRC_NUMBER.findall(text) if len(n) > 1}
+        words = set(SRC_WORD.findall(text.casefold()))
+
+        def score(i):
+            item = acc["items"][i][3]
+            own = set(SRC_WORD.findall(item.casefold()))
+            shared = numbers & {n for n in SRC_NUMBER.findall(item) if len(n) > 1}
+            return 3 * len(shared) + 10.0 * len(words & own) / max(5, len(own))
+        chosen = sorted(sorted(chosen, key=lambda i: (-score(i), i))[:SHOW_SOURCE])
+    return [(acc["items"][i],) + found[i] for i in chosen], len(found) - len(chosen)
+
+
+def source_excerpt(text, quote, size=300):
+    """A source item, or of a long one the part that starts with the words its map line quotes."""
+    if len(text) <= size + 60:
+        return text
+    key = re.sub(r"\s+", " ", quote or "").strip().casefold()[:30]
+    start = text.casefold().find(key) if key else -1
+    if start < 0:
+        return text[:size] + "..."
+    return ("..." if start else "") + text[start:start + size] + ("..." if start + size < len(text) else "")
 
 
 def requirement_source(spec, rid):
@@ -2012,6 +2097,7 @@ def cmd_show(a, root):
         print("usage: trace.py show <ID> [<ID> ...]   (the IDs `trace.py init` lists)")
         return 2
     cov, waived, docs = coverage(root, spec), waivers(root, spec), ref_docs(root, spec.files, a.ref)
+    acc = None if spec.openspec else source_accounting(root)
     status, printed = 0, 0
     for index, token in enumerate(a.args):
         rid = spec.resolve(token)
@@ -2022,7 +2108,7 @@ def cmd_show(a, root):
             continue
         buffer = io.StringIO()
         with contextlib.redirect_stdout(buffer):
-            show_one(root, rid, spec, cov, waived, docs)
+            show_one(root, rid, spec, cov, waived, docs, acc)
         text = buffer.getvalue()
         if printed and printed + len(text) > budget(a, BUDGET + 1500):
             rest = a.args[index:]
@@ -2033,7 +2119,7 @@ def cmd_show(a, root):
     return status
 
 
-def show_one(root, rid, spec, cov, waived, docs):
+def show_one(root, rid, spec, cov, waived, docs, acc=None):
     path, first, block = requirement_source(spec, rid)
     state = ("tests: " + ", ".join(cov[rid][:3])) if rid in cov else (
         "waived: " + waived[rid] if rid in waived else "no test names it yet")
@@ -2057,6 +2143,12 @@ def show_one(root, rid, spec, cov, waived, docs):
                     print("\n-- %s:%d  has the route %s" % (shown(doc["path"], root), number, route))
                     print(line)
                     hits += 1
+    sources, more = linked_source(acc, rid, block)
+    for (path, number, _, text, _), line, quote in sources:
+        print("\n-- %s:%d  source item, linked to %s by %s:%d" % (shown(path, root), number, rid, SOURCE_MAP, line))
+        print(source_excerpt(text, quote))
+    if more:
+        print("[%d more source items linked to %s in %s]" % (more, rid, SOURCE_MAP))
     print()
 
 

@@ -172,6 +172,36 @@ class TraceTest(unittest.TestCase):
         self.assertIn("The test command fails", reason)
         self.assertIn("boom", reason)
 
+    def test_gate_names_the_failing_test_when_cleanup_output_follows_it(self):
+        # a test script whose cleanup (docker compose down) printed 25 lines after the results: the gate sent only those,
+        # and the agent asked the user which test had failed (6 Dec 2026)
+        script = ("import sys; print('ok 1 - test_fr_1_one'); print('not ok 2 - test_fr_2_two'); "
+                  "print('  error: 48 of 200 updates took 250 ms or more'); print('# fail 1'); "
+                  "[print(' Container app-' + str(i) + ' Removed') for i in range(30)]; sys.exit(1)")
+        root = project({"tests/t.py": "# FR-1 FR-2 FR-3 NFR-1\n",
+                        "README.md": "Test command: %s -c \"%s\"\n" % (sys.executable, script)})
+        reason = self.gate(root, uuid.uuid4().hex)["reason"]
+        self.assertIn("not ok 2 - test_fr_2_two", reason)
+        self.assertIn("48 of 200 updates took 250 ms or more", reason)
+        self.assertIn("Container app-29 Removed", reason)
+        shown = reason.split("`\n", 1)[1]  # what the command printed, after the command itself
+        self.assertNotIn("Container app-5 Removed", shown)
+        self.assertNotIn("ok 1 - test_fr_1_one", shown)
+        excerpt = load_trace().output_excerpt
+        lines = "\n".join("line %d" % i for i in range(40))
+        self.assertEqual(excerpt(lines, True).splitlines()[0], "line 15")
+        self.assertEqual(excerpt(lines, False).splitlines()[0], "line 15")  # no line names a failure
+        self.assertEqual(excerpt("a\nb", False), "a\nb")
+        # node --test ends with a summary whose error sits on the indented lines under the test's name
+        node = ["\u2714 test_fr_%d (5ms)" % i for i in range(30)] + [
+            "\u2716 test_fr_30_streak (43855ms)", "\u2139 fail 1", "", "\u2716 failing tests:", "",
+            "\u2716 test_fr_30_streak (43855ms)", "  locator.waitFor: Timeout 10000ms exceeded.", "  Call log:",
+            "    - waiting for getByText('Answer locked')"] + [" Container c-%d Removed" % i for i in range(25)]
+        shown = excerpt("\n".join(node), False)
+        self.assertIn("\u2716 test_fr_30_streak (43855ms)\n  locator.waitFor: Timeout 10000ms exceeded.", shown)
+        self.assertIn("\u2139 fail 1", shown)
+        self.assertNotIn("test_fr_29", shown)
+
     def test_gate_ignores_a_session_that_only_asked_about_the_prd(self):
         root = project({"tests/t.py": "# FR-1\n"})
         talk = root / "events.jsonl"
@@ -1100,6 +1130,26 @@ class SourceMapTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, str(root), True)
         rc, out = run(root, "check")
         self.assertNotIn("Shown nowhere", out)
+
+    def test_show_prints_the_source_items_the_map_links_to_the_requirement(self):
+        # an answer turned a source's latency target for 200 participants into 10 games of 200 at once, and no chat
+        # that read the requirement afterwards saw the source's number (6 Dec 2026)
+        root = self.root('- "1 Email TSL" .. "3 Sign in with SSO" -> FR-1, FR-2\n- "After 5 failed attempts" -> FR-3\n')
+        rc, out = run(root, "show", "FR-3")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("-- docs/source/fsd.md:26  source item, linked to FR-3 by docs/source-map.md:2\n"
+                      "After 5 failed attempts in a row the account is locked for 15 minutes.", out)
+        rc, out = run(root, "show", "FR-2")
+        self.assertIn("1 Email TSL APN (100) M The company email (@example.com)", out)
+        self.assertIn("3 Sign in with SSO BTN", out)
+        self.assertNotIn("After 5 failed", out)
+        # a range that links more items than show prints: those that share the requirement's numbers and words first
+        (root / "docs" / "source-map.md").write_text('- "The sign-in page lets" .. "After 5 failed attempts" -> FR-3\n')
+        rc, out = run(root, "show", "FR-3")
+        self.assertIn("After 5 failed attempts in a row", out)
+        self.assertNotIn("3 Sign in with SSO", out)
+        self.assertIn("[3 more source items linked to FR-3 in docs/source-map.md]", out)
+        self.assertNotIn("source item", run(project({"tests/t.py": "# FR-1\n"}), "show", "FR-1")[1])
 
 
 @unittest.skipUnless(shutil.which("git"), "needs git")

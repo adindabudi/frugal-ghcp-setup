@@ -9,6 +9,13 @@ someone who installed them.
   research log's experiment numbers.
 - `frugal` and `frugal-gate`: `trace.py` no longer reads acceptance criteria that start with Given, When, Then, And
   or But and a number as requirement IDs, so they stay the examples of the user story above them.
+- `frugal`: `/prd-to-release` asks one thing per question, recommends answers that keep the numbers, limits and loads
+  the PRD and its source fix, and lists in its reply each requirement the answers changed, before and after. A
+  requirement that still fails after two fixes is read next to its source before a stronger model is suggested.
+- `frugal` and `frugal-gate`: `trace.py show` also prints the items of the source document that
+  `docs/source-map.md` links to the requirement. When the test command fails, `check --run` and the trace gate show
+  the lines that name a failure and then the last lines, not only the last 25 lines, which a cleanup step after the
+  tests could fill.
 
 ## 0.1.0 - 2026-12-06
 

@@ -118,6 +118,32 @@ Exact values become examples in the PRD, and the tests copy them.
 <div class="vs">
 <div class="dont">
 
+Don't: take a recommended number without checking it
+
+```text
+NFR-2/NFR-3, where the load test runs. Recommended: staging,
+10 games × 200 clients, every update under 250 ms.
+```
+
+The source asked for under 250 ms with 200 participants. The owner answered where the test runs and kept the 10 × 200, and one milestone spent ten tries and a 233-credit premium turn on 2,000 answers at once.
+
+</div>
+<div class="do">
+
+Do: check each value against the source, then read what changed
+
+```bash
+git log -1 -p --word-diff=plain -- docs/PRD.md
+```
+
+`/prd-to-release` lists each requirement your answers changed, before and after. Compare every number with the FSD before the tests are locked.
+
+</div>
+</div>
+
+<div class="vs">
+<div class="dont">
+
 Don't: write requirements no test can check
 
 ```text
