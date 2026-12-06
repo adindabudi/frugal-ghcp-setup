@@ -5,6 +5,9 @@ someone who installed them.
 
 ## Unreleased
 
+- `frugal-extras`: `/correct` and its stop-check hook give their measurements by date and no longer name the
+  research log's experiment numbers.
+
 ## 0.1.0 - 2026-12-06
 
 First public release.

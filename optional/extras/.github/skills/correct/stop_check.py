@@ -15,8 +15,8 @@ the current folder is never run in place of one on PATH). In a line:
   {head}    one commit on top of {base} whose tree is the working tree now (uncommitted and untracked files included,
             ignored ones left out), as a squash merge of the work would be; making it changes no branch, index or file
   {python}  the Python that runs this script
-A local session has no pull-request number yet: where an entry cites one, a check should accept #TBD in its place (in
-e55 and e56, checks that wanted the number got made-up ones).
+A local session has no pull-request number yet: where an entry cites one, a check should accept #TBD in its place
+(when checks wanted the number, agents made one up).
 
 At the session's start the hook notes its commit and its working tree. At a stop it lets the agent go when the work
 is as it was then (with no note, as when the hook came in mid-session: when the transcript shows no edit tool call on
@@ -27,10 +27,10 @@ does not block, nor does an error of the hook itself. Each stop adds one line, w
 <tmp>/copilot-stop-check-<uid>/runs.jsonl (copilot-stop-check on Windows). Copilot CLI loads a repository's hooks
 when it starts, and only in a folder it trusts.
 
-Measured in e55 (1 Dec 2026), with an earlier form that took one check in the hook's command: on 7 repositories where
+Measured on 1 Dec 2026, with an earlier form that took one check in the hook's command: on 7 repositories where
 Luna had missed the same changelog or docs entry twice, the check /correct had written, run by the hook, made her
 make the entry in 21 of 21 new tasks, against 6 of 21 with the same check and no hook, at a median 0.79 credits a task
-against 0.50 (each block is one more turn). In e56 (2 Dec 2026) /correct installed this form with its own check in all
+against 0.50 (each block is one more turn). On 2 Dec 2026 /correct installed this form with its own check in all
 7; the hook blocked a missing entry and let a made one go in each, and with the check and the note /correct also wrote
 the next tasks made the entry in 21 of 21, against 1 of 21 with nothing. The hook never had to block there.
 """
