@@ -3,7 +3,7 @@
 The plugins in `plugins/` share one version (`VERSION` in `tools/build_plugins.py`). Each entry says what changed for
 someone who installed them.
 
-## Unreleased
+## 0.1.1 - 2026-12-06
 
 - `frugal-extras`: `/correct` and its stop-check hook give their measurements by date and no longer name the
   research log's experiment numbers.

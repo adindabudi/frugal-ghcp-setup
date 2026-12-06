@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "frugal-gate",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The trace-gate stop hook, for a project you trust: when the agent stops after changing files other than Markdown in a project with requirement IDs (a PRD, a Spec Kit spec or an OpenSpec change), it runs the project's Test command and the console examples of its README and docs, as you, and sends the agent back while a requirement has no test or a test fails, at most twice. Enable it per project, not for every repository.",
   "keywords": [
     "prd",
