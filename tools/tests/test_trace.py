@@ -1608,5 +1608,22 @@ class OpenSpecTest(unittest.TestCase):
         self.assertIn("Masuk", values["FSD-LGN-1"])
 
 
+class UserStoryTest(unittest.TestCase):
+    def test_stories_keep_their_ids_and_given_when_then_lines_stay_their_examples(self):
+        for word in ("Given", "When", "Then", "And", "But"):
+            prd = ("# PRD\n"
+                   "- US-12: As a host, I want to create a room, so that players can join it.\n"
+                   "  - %s 20 players in the room, a 21st player sees \"Room is full\".\n"
+                   "- US-13: As a player, I want to see my score, so that I know how I did.\n"
+                   "  - %s 3 correct answers of 5, the player sees \"3 of 5\".\n"
+                   "- US-14: As a host, I want to see the scores, so that I can announce the leader.\n"
+                   "  - %s 200 players, the scores appear within 2 seconds.\n") % (word, word, word)
+            root = project({"tests/test_rooms.py": "def test_us_12(): pass\n# US-13\n# US-14\n"}, prd=prd)
+            rc, out = trace(root, "init")
+            self.assertEqual([line.split()[0] for line in out.splitlines()[1:]], ["US-12", "US-13", "US-14"], word)
+            rc, out = trace(root, "check")
+            self.assertIn("covered 3/3", out, word)
+
+
 if __name__ == "__main__":
     unittest.main()

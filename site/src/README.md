@@ -55,7 +55,7 @@ The `frugal` plugin adds three short rules to each request, and its eight skills
 
 ### Waterfall or agile
 
-Spec-driven does not mean the whole spec comes first. Write the spec for the next increment, build it, then add the next sprint's stories to the same PRD. A story with its acceptance criteria becomes a requirement with the next free ID and an example. The tests of earlier sprints stay locked and run with every check. [Working in sprints](workflow.md#working-in-sprints) shows the steps; use over several sprints is not measured.
+Spec-driven does not mean the whole spec comes first. Write the spec for the next increment, build it, then add the next sprint's stories to the same PRD. A story with its acceptance criteria becomes a requirement with an ID and an example, and it can keep the ID your backlog gave it. The tests of earlier sprints stay locked and run with every check. [Working in sprints](workflow.md#working-in-sprints) shows the steps; use over several sprints is not measured.
 
 ## What changes in Copilot
 

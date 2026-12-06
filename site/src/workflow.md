@@ -143,6 +143,19 @@ The spec can grow one sprint at a time. Spec the stories of the next sprint, bui
 
 Use over several sprints is not measured.
 
+### User stories with your own IDs
+
+The checks only need each requirement to start with an ID, so stories can keep the IDs your backlog gave them. `US-12` works from the first story; another prefix, such as the Jira key `SHOP-101`, works once three stories use it. `/prd-author` writes `FR-` lines, so to keep your IDs, add the stories to `docs/PRD.md` yourself and build them with `/prd-to-release`, which first asks about anything the spec leaves open.
+
+```markdown
+- US-12: As a host, I want to create a room, so that players can join it.
+  - Given the home page, when I press "Create room", then I see a 6-digit room code.
+  - Given 20 players in the room, when a 21st joins, then they see "Room is full".
+```
+
+- Write the acceptance criteria under their story, without IDs of their own. A test covers the story when it names the ID, as in `test_us_12_room_is_full` or a `# US-12` comment. A criterion with its own ID, such as `AC-3`, is a requirement of its own and needs its own test.
+- A non-functional target is checked only when the spec gives its number. Write it as a criterion of the story it affects (`Given 200 players, the scores appear within 2 seconds`) or as a line with its own ID.
+
 ## When the reply says NOT DONE
 
 The agent can say "done" before the work is done, so go by the status line the checks write, and do what it says next.

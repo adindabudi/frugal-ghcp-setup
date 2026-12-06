@@ -104,10 +104,11 @@ import sys
 import tempfile
 
 KNOWN = "FR|NFR|REQ|US|AC|UC|BR|SEC|PERF"
-# lookalikes that are not requirements, even when they start many lines in a row
+# lookalikes that are not requirements, even when they start many lines in a row (Given, When, Then, And and But
+# start a user story's acceptance criteria, which belong to the story above them)
 NOT_IDS = {"HTTP", "HTTPS", "UTF", "ISO", "RFC", "SHA", "MD", "TLS", "SSL", "TCP", "UDP", "IPV", "V", "STEP", "SECTION",
            "CHAPTER", "PHASE", "ITEM", "NO", "VERSION", "APPENDIX", "SPRINT", "RELEASE", "CVE", "PORT", "UTC", "GMT", "SQL",
-           "API", "TOP", "H", "P", "Q"}
+           "API", "TOP", "H", "P", "Q", "GIVEN", "WHEN", "THEN", "AND", "BUT"}
 LINE_START = r"^\s*(?:#{1,6}\s+|[-*+]\s+|\d+[.)]\s+|\|\s*)[*_`\[]*"
 NUMBER = r"0*(\d{1,4}(?:[._]\d{1,3})*)(?!\d)"
 CANDIDATE = re.compile(LINE_START + r"([A-Za-z]{1,8}(?:[-_][A-Za-z]{1,8})?)[-_ ]?" + NUMBER)

@@ -24,6 +24,9 @@ No. Keep one workflow per project. Add `frugal` for the rules and the guard, and
 **Is it only for waterfall projects?**
 No. Spec the next increment, build it, and add the next sprint's stories to the same PRD; [Working in sprints](workflow.md#working-in-sprints) has the steps. Use over several sprints is not measured.
 
+**We write user stories, not FR and NFR. Does that work?**
+Yes. The checks only need each story to start with an ID, such as `US-12` or a key from your backlog like `SHOP-101`. Put the acceptance criteria under the story, and give a non-functional target its number. [User stories with your own IDs](workflow.md#user-stories-with-your-own-ids) has an example.
+
 **How many chats does a project take?**
 One per stage. A PRD of up to about 40 requirements builds in one chat; a bigger one gets a plan and one chat per milestone. Each later change or bug gets its own chat.
 

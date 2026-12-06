@@ -7,6 +7,8 @@ someone who installed them.
 
 - `frugal-extras`: `/correct` and its stop-check hook give their measurements by date and no longer name the
   research log's experiment numbers.
+- `frugal` and `frugal-gate`: `trace.py` no longer reads acceptance criteria that start with Given, When, Then, And
+  or But and a number as requirement IDs, so they stay the examples of the user story above them.
 
 ## 0.1.0 - 2026-12-06
 
