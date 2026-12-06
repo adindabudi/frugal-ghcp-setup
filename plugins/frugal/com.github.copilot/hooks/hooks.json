@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "matcher": "bash|powershell",
+        "bash": "python3 \"${PLUGIN_ROOT}/scripts/guard_bash.py\"",
+        "powershell": "if (Get-Command py -ErrorAction SilentlyContinue) { py -3 \"${PLUGIN_ROOT}/scripts/guard_bash.py\" } else { python \"${PLUGIN_ROOT}/scripts/guard_bash.py\" }",
+        "cwd": ".",
+        "timeoutSec": 20
+      }
+    ]
+  }
+}

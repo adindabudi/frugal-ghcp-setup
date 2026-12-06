@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "python3 .github/hooks/scripts/stop_check.py start",
+        "powershell": "if (Get-Command py -ErrorAction SilentlyContinue) { py -3 .github\\hooks\\scripts\\stop_check.py start } else { python .github\\hooks\\scripts\\stop_check.py start }",
+        "cwd": ".",
+        "timeoutSec": 30
+      }
+    ],
+    "agentStop": [
+      {
+        "type": "command",
+        "bash": "python3 .github/hooks/scripts/stop_check.py",
+        "powershell": "if (Get-Command py -ErrorAction SilentlyContinue) { py -3 .github\\hooks\\scripts\\stop_check.py } else { python .github\\hooks\\scripts\\stop_check.py }",
+        "cwd": ".",
+        "timeoutSec": 300
+      }
+    ]
+  }
+}

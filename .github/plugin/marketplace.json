@@ -1,0 +1,30 @@
+{
+  "name": "frugal-ghcp-setup",
+  "owner": {
+    "name": "frugal-ghcp-setup"
+  },
+  "metadata": {
+    "description": "Plugins for building from a spec with few Copilot credits. Start with frugal; each plugin says what it adds and how far it is measured.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "frugal",
+      "description": "Rules, skills and a shell guard for building from a spec on a low-cost model. Three always-on rules (about 250 tokens per request) and the Frugal agent; skills you type, at no cost until used: /prd-author, /adr, /prd-to-release, /release-docs, /tighten-tests, /change, /fix-bug, /review-change; and a hook that asks before risky shell commands. It runs no command a repository wrote on its own. Guide: https://adindabudi.github.io/frugal-ghcp-setup/",
+      "version": "0.1.0",
+      "source": "./plugins/frugal"
+    },
+    {
+      "name": "frugal-extras",
+      "description": "Scripts instead of MCP servers: doc-to-md (a PDF or Office file to Markdown, for an FSD), docs-lookup (current docs, dependency versions, a vulnerability audit) and figma-export (frames as PNG and a px spec); the model may invoke these three, about 265 tokens per request. Also /correct, typed by you: a mistake corrected twice becomes a check.",
+      "version": "0.1.0",
+      "source": "./plugins/frugal-extras"
+    },
+    {
+      "name": "frugal-gate",
+      "description": "The trace-gate stop hook, for a project you trust: when the agent stops after changing files other than Markdown in a project with requirement IDs (a PRD, a Spec Kit spec or an OpenSpec change), it runs the project's Test command and the console examples of its README and docs, as you, and sends the agent back while a requirement has no test or a test fails, at most twice. Enable it per project, not for every repository.",
+      "version": "0.1.0",
+      "source": "./plugins/frugal-gate"
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "requirement-trace report 0.1.0",
+  "description": "What a requirement-trace checker found: each requirement in scope with where it is written, its status and the test lines that name it, then each finding and whether it blocks. The rules are in README.md next to this file. A consumer ignores members it does not know.",
+  "type": "object",
+  "required": ["format", "version", "spec", "requirements", "summary", "findings", "exit_code"],
+  "properties": {
+    "format": {"const": "requirement-trace"},
+    "version": {"type": "string", "pattern": "^0\\.1\\.[0-9]+$"},
+    "tool": {"type": "string"},
+    "spec": {
+      "type": "object",
+      "required": ["kind", "files", "match"],
+      "properties": {
+        "kind": {"enum": ["prd", "spec-kit", "openspec"]},
+        "files": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "match": {"enum": ["id", "name"]},
+        "notes": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "requirements": {"type": "array", "items": {"$ref": "#/$defs/requirement"}},
+    "summary": {
+      "type": "object",
+      "required": ["total", "covered", "waived", "missing"],
+      "properties": {
+        "total": {"$ref": "#/$defs/count"},
+        "covered": {"$ref": "#/$defs/count"},
+        "waived": {"$ref": "#/$defs/count"},
+        "missing": {"$ref": "#/$defs/count"}
+      }
+    },
+    "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
+    "run": {
+      "type": "object",
+      "required": ["command", "passed"],
+      "properties": {"command": {"type": "string"}, "passed": {"type": "boolean"}}
+    },
+    "exit_code": {"type": "integer", "enum": [0, 1, 2]}
+  },
+  "$defs": {
+    "count": {"type": "integer", "minimum": 0},
+    "place": {
+      "type": "object",
+      "required": ["file"],
+      "properties": {"file": {"type": "string", "minLength": 1}, "line": {"type": "integer", "minimum": 1}}
+    },
+    "requirement": {
+      "type": "object",
+      "required": ["key", "id", "name", "text", "source", "status", "tests", "waiver"],
+      "properties": {
+        "key": {"type": "string", "minLength": 1},
+        "id": {"type": ["string", "null"]},
+        "name": {"type": ["string", "null"]},
+        "text": {"type": "string"},
+        "source": {"$ref": "#/$defs/place"},
+        "status": {"enum": ["covered", "waived", "missing"]},
+        "tests": {"type": "array", "items": {"$ref": "#/$defs/place"}},
+        "waiver": {"type": ["string", "null"]},
+        "change": {"type": ["string", "null"]},
+        "operations": {"type": "array", "items": {"enum": ["ADDED", "MODIFIED", "RENAMED"]}}
+      }
+    },
+    "finding": {
+      "type": "object",
+      "required": ["kind", "blocking"],
+      "properties": {
+        "kind": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
+        "blocking": {"type": "boolean"},
+        "requirements": {"type": "array", "items": {"type": "string"}},
+        "ids": {"type": "array", "items": {"type": "string"}},
+        "items": {"type": "array", "items": {"type": "object"}},
+        "message": {"type": "string"},
+        "hint": {"type": "string"}
+      }
+    }
+  }
+}

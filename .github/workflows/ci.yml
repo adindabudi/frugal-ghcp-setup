@@ -1,0 +1,55 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - name: Plugins match the add-ons they are built from
+        run: python3 tools/build_plugins.py --check
+      - name: Skills and docs stay within their budgets and their paths resolve
+        run: python3 tools/check_skills.py
+      - name: Unit tests (no network, no model)
+        run: python3 -m unittest discover -s tools/tests -v
+      - name: No secrets or personal paths in tracked files
+        run: |
+          if git grep -nIE "ctx7sk-|sk-[A-Za-z0-9]{20,}|AccountKey=|/home/[a-z]+/projects|BEGIN (RSA|OPENSSH|EC) PRIVATE KEY" -- . ':!.github/workflows/ci.yml'; then
+            echo "found something that looks like a secret or a personal path"; exit 1
+          fi
+
+  portability:
+    # The tools run on the developer's machine, so every OS and CPU the docs promise gets the same unit tests.
+    name: tests on ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: "Linux x64", runner: ubuntu-24.04}
+          - {name: "Linux arm64", runner: ubuntu-24.04-arm}
+          - {name: "Windows x64", runner: windows-2025}
+          - {name: "Windows arm64", runner: windows-11-arm}
+          - {name: "macOS arm64", runner: macos-26}
+          - {name: "macOS x64", runner: macos-26-intel}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        run: python -m unittest discover -s tools/tests -v

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "hooks": {
+    "agentStop": [
+      {
+        "type": "command",
+        "bash": "python3 \"${PLUGIN_ROOT}/scripts/prd-to-release/trace.py\" gate",
+        "powershell": "if (Get-Command py -ErrorAction SilentlyContinue) { py -3 \"${PLUGIN_ROOT}/scripts/prd-to-release/trace.py\" gate } else { python \"${PLUGIN_ROOT}/scripts/prd-to-release/trace.py\" gate }",
+        "cwd": ".",
+        "timeoutSec": 300
+      }
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "frugal",
+  "version": "0.1.0",
+  "description": "Rules, skills and a shell guard for building from a spec on a low-cost model. Three always-on rules (about 250 tokens per request) and the Frugal agent; skills you type, at no cost until used: /prd-author, /adr, /prd-to-release, /release-docs, /tighten-tests, /change, /fix-bug, /review-change; and a hook that asks before risky shell commands. It runs no command a repository wrote on its own. Guide: https://adindabudi.github.io/frugal-ghcp-setup/",
+  "keywords": [
+    "credits",
+    "rules",
+    "agent",
+    "sdd",
+    "prd",
+    "spec",
+    "adr",
+    "review",
+    "hook",
+    "safety"
+  ]
+}

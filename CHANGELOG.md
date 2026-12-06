@@ -1,0 +1,24 @@
+# Changelog
+
+The plugins in `plugins/` share one version (`VERSION` in `tools/build_plugins.py`). Each entry says what changed for
+someone who installed them.
+
+## Unreleased
+
+## 0.1.0 - 2026-12-06
+
+First public release.
+
+- `frugal`: three always-on rules (stay on the chat's model, reply in the user's language, ask before guessing at a
+  bug), the Frugal agent for Copilot CLI, eight skills you type (`/prd-author`, `/adr`, `/prd-to-release`,
+  `/tighten-tests`, `/review-change`, `/fix-bug`, `/change`, `/release-docs`) with their checks (`trace.py`,
+  `change.py`, `review.py`, `adr.py`, `docs_check.py`), and the `guard-bash` hook. No part of it runs a command from
+  the repository by itself.
+- `frugal-extras`: `doc-to-md`, `docs-lookup`, `figma-export` and `/correct`. `/correct` is measured on a changelog or
+  docs entry left out twice (e53 to e57) and, in aggregate, on six other kinds of convention left out twice
+  (translations, a second registry, a JSON schema, two async twins, type tests): after e58's test was inconclusive,
+  e59 repeated it and it held, 18 of 18 tasks against 3 of 18. Nothing is claimed for one of those kinds on its own.
+- `frugal-gate`: the `trace-gate` stop hook, turned on per project. With `docs/plan.md`, it checks only the milestones
+  that have started. It lets a chat stop that changed only Markdown files, and a requirement added after the tests
+  were last locked waits for its build, so the hook also works in sprints.
+- The guide: install, the workflow with an example, do's and don'ts, troubleshooting, the FAQ and a reference.

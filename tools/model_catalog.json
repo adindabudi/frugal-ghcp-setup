@@ -1,0 +1,246 @@
+{
+ "models": [
+  {
+   "id": "auto",
+   "name": "Auto",
+   "price_category": null,
+   "enabled": true
+  },
+  {
+   "id": "claude-sonnet-5.5",
+   "name": "Claude Sonnet 5.5",
+   "price_category": "medium",
+   "enabled": true,
+   "prices": {
+    "input": 200,
+    "cache_read": 10,
+    "cache_write": 250,
+    "output": 1000
+   },
+   "preview": false,
+   "type": "chat"
+  },
+  {
+   "id": "claude-sonnet-5",
+   "name": "Claude Sonnet 5",
+   "price_category": "medium",
+   "enabled": true,
+   "prices": {
+    "input": 200,
+    "cache_read": 20,
+    "cache_write": 250,
+    "output": 1000
+   },
+   "preview": false,
+   "type": "chat"
+  },
+  {
+   "id": "claude-haiku-5.5",
+   "name": "Claude Haiku 5.5",
+   "price_category": "low",
+   "enabled": true,
+   "prices": {
+    "input": 10,
+    "cache_read": 1,
+    "cache_write": 12.5,
+    "output": 50
+   },
+   "preview": false,
+   "type": "chat"
+  },
+  {
+   "id": "claude-haiku-4.5",
+   "name": "Claude Haiku 4.5",
+   "price_category": "low",
+   "enabled": true,
+   "prices": {
+    "input": 100,
+    "cache_read": 10,
+    "cache_write": 125,
+    "output": 500
+   },
+   "preview": false,
+   "type": "chat"
+  },
+  {
+   "id": "gpt-6.1-sol",
+   "name": "GPT-6.1 Sol",
+   "price_category": "medium",
+   "enabled": true,
+   "prices": {
+    "input": 200,
+    "cache_read": 10,
+    "cache_write": 250,
+    "output": 1000
+   },
+   "preview": false,
+   "type": "chat"
+  },
+  {
+   "id": "gpt-6-sol",
+   "name": "GPT-6 Sol",
+   "price_category": "medium",
+   "enabled": true,
+   "prices": {
+    "input": 200,
+    "cache_read": 20,
+    "cache_write": 250,
+    "output": 1000
+   },
+   "preview": false,
+   "type": "chat"
+  },
+  {
+   "id": "gpt-6-luna",
+   "name": "GPT-6 Luna",
+   "price_category": "low",
+   "enabled": true,
+   "prices": {
+    "input": 10,
+    "cache_read": 1,
+    "cache_write": 12.5,
+    "output": 50
+   },
+   "preview": false,
+   "type": "chat"
+  },
+  {
+   "id": "gpt-5.6-sol",
+   "name": "GPT-5.6 Sol",
+   "price_category": "high",
+   "enabled": true,
+   "prices": {
+    "input": 400,
+    "cache_read": 40,
+    "cache_write": 500,
+    "output": 2000
+   },
+   "preview": false,
+   "type": "chat"
+  },
+  {
+   "id": "gpt-5.6-terra",
+   "name": "GPT-5.6 Terra",
+   "price_category": "medium",
+   "enabled": true,
+   "prices": {
+    "input": 200,
+    "cache_read": 20,
+    "cache_write": 250,
+    "output": 1200
+   },
+   "preview": false,
+   "type": "chat"
+  },
+  {
+   "id": "gpt-5.6-luna",
+   "name": "GPT-5.6 Luna",
+   "price_category": "low",
+   "enabled": true,
+   "prices": {
+    "input": 20,
+    "cache_read": 2,
+    "cache_write": 25,
+    "output": 120
+   },
+   "preview": false,
+   "type": "chat"
+  },
+  {
+   "id": "gpt-5.3-codex",
+   "name": "GPT-5.3-Codex",
+   "price_category": "medium",
+   "enabled": true,
+   "prices": {
+    "input": 175,
+    "cache_read": 17.5,
+    "cache_write": 0,
+    "output": 1400
+   },
+   "preview": false,
+   "type": "chat"
+  },
+  {
+   "id": "mai-code-1.1-flash",
+   "name": "MAI-Code-1.1-Flash",
+   "price_category": "low",
+   "enabled": true,
+   "prices": {
+    "input": 20,
+    "cache_read": 2,
+    "cache_write": 25,
+    "output": 120
+   },
+   "preview": false,
+   "type": "chat"
+  },
+  {
+   "id": "gemini-4-argon",
+   "name": "Gemini 4 Argon",
+   "price_category": "medium",
+   "enabled": true,
+   "prices": {
+    "input": 200,
+    "cache_read": 10,
+    "cache_write": 0,
+    "output": 1000
+   },
+   "preview": false,
+   "type": "chat"
+  },
+  {
+   "id": "gemini-3.8-flash",
+   "name": "Gemini 3.8 Flash",
+   "price_category": "low",
+   "enabled": true,
+   "prices": {
+    "input": 75,
+    "cache_read": 7.5,
+    "cache_write": 0,
+    "output": 375
+   },
+   "preview": false,
+   "type": "chat"
+  },
+  {
+   "id": "grok-4.7",
+   "name": "Grok 4.7",
+   "price_category": "medium",
+   "enabled": true,
+   "prices": {
+    "input": 200,
+    "cache_read": 50,
+    "cache_write": 0,
+    "output": 600
+   },
+   "preview": false,
+   "type": "chat"
+  },
+  {
+   "id": "grok-4.6",
+   "name": "Grok 4.6",
+   "price_category": "medium",
+   "enabled": true,
+   "prices": {
+    "input": 200,
+    "cache_read": 50,
+    "cache_write": 0,
+    "output": 600
+   },
+   "preview": false,
+   "type": "chat"
+  },
+  {
+   "id": "mai-code-2-flash",
+   "name": "MAI-Code-2-Flash",
+   "price_category": null,
+   "enabled": true,
+   "preview": true,
+   "type": "chat"
+  }
+ ],
+ "default_model": "claude-sonnet-5.5",
+ "source": "copilot --acp",
+ "prices_from": "2026-10-23",
+ "taken": "2026-10-26"
+}

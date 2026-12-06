@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+.venv/
+.ruff_cache/
+.env
+
+# not published: experiment data, runs and scratch
+experiments/
+
+# research tools that experiments/ uses (local, not published)
+tools/judge.py
+tools/judge_rules.py
+tools/code_metrics.py
+tools/security_scan.py
+tools/precommit_secrets.py
+tools/tests/test_judge.py
+tools/tests/test_security_scan.py
+tools/tests/test_precommit_secrets.py

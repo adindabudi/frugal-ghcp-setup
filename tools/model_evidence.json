@@ -1,0 +1,22 @@
+{
+ "about": "Models measured in the author's runs. credits_per_task is the median credits per run of one ledger PRD in Copilot CLI (six prompts, hidden 227-check suite); status passed = delivered the PRD at the best quality group's level. tools/frugal_models.py ranks low-cost models by it. Add a model only from a measured run.",
+ "models": {
+  "gpt-6-luna": {
+   "status": "passed",
+   "credits_per_task": 1.73,
+   "measured": "one PRD: mean Q 0.989, 5 of 6 runs all 15 requirements; a Spec Kit project: 30/30 in 3 of 3 runs; build-your-own-x: 11 of 12 programs from one message, the 12th after one follow-up",
+   "prices": {"input": 10, "cache_read": 1, "cache_write": null, "output": 50}
+  },
+  "claude-haiku-5.5": {
+   "status": "passed",
+   "credits_per_task": 4.0,
+   "measured": "one PRD: mean Q 1.000, 6 of 6 runs all 15 requirements",
+   "prices": {"input": 10, "cache_read": 1, "cache_write": 12.5, "output": 50}
+  },
+  "claude-sonnet-5.5": {
+   "status": "passed",
+   "credits_per_task": 43.69,
+   "measured": "one PRD: mean Q 1.000, 6 of 6 runs; price category medium, so never a candidate by default"
+  }
+ }
+}

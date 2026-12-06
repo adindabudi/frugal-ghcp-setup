@@ -1,0 +1,12 @@
+{
+  // Skills and agents load from .github/ once an add-on from optional/ is copied there.
+  "chat.useAgentSkills": true,
+  // Per-session JSONL with tokens per request; read it with tools/ghcp_usage.py.
+  "github.copilot.chat.agentDebugLog.fileLogging.enabled": true,
+  "github.copilot.chat.agentDebugLog.fileLogging.maxSessionLogSizeMB": 25,
+  "github.copilot.chat.agentDebugLog.fileLogging.maxRetainedSessionLogs": 20,
+  // Local experiment data (not published, hundreds of MB), the built guide and bytecode: out of search and the watcher.
+  "files.watcherExclude": {"**/experiments/**": true, "**/site/book/**": true, "**/__pycache__/**": true},
+  "search.exclude": {"experiments/": true, "site/book/": true, "site/src/assets/": true,
+                     "**/__pycache__": true}
+}

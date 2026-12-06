@@ -1,0 +1,52 @@
+---
+name: prd-author
+description: Write the PRD that /prd-to-release builds from, out of an idea, a brief or a rough draft. Restate the idea, ask one list of questions with recommended answers, then write docs/PRD.md with requirement IDs, a worked example per requirement, exact texts in quotes, limits with numbers and an out-of-scope list, checked by trace.py lint --strict. Use when there is no PRD yet, or the draft has no IDs or examples.
+disable-model-invocation: true
+---
+
+# PRD author
+
+Goal: a PRD in which a test can check every requirement, with the questions asked before it is written, not during the build. Input: the idea, brief or draft in the prompt, and any file the user names. Output: `docs/PRD.md`. Done when `python3 .github/skills/prd-to-release/trace.py lint --strict` exits 0 and the user has seen the assumptions and the open questions. On Windows, use `py -3` (or `python`) where a command here says `python3`.
+
+The `skill` tool does not list this skill (it is hidden from the model on purpose), so after a compaction read this file again with `view` (`.github/skills/prd-author/SKILL.md`).
+
+Why: a requirement nobody wrote down cannot be tested, and in two real projects about a quarter of the follow-up messages added one or corrected what the user meant. On one PRD with 10 seeded defects, one list of questions before the build met 2.3 more of them on average than no questions, for about 0.4 credits more per run.
+
+1. **Read what there is.** The idea, and every file the user names (a big one with `rg -n` and a range: `view` refuses a file over 20 KB). A document (an FSD, a brief) goes into `docs/source/` as Markdown (the `doc-to-md` skill converts PDF and Word); then `python3 .github/skills/prd-to-release/trace.py source --all` lists every item of it: each rule, table row, paragraph and figure caption. If `docs/PRD.md` exists, work on it in place: keep the user's words and every ID, give a new requirement the next free number, and never renumber, because tests and decisions point at the IDs.
+2. **Say it back, then ask once.** One message, then end your turn:
+   - the idea in your own words in three lines: who uses it, the problem it solves, and how the user will know it works (a number where there is one);
+   - one numbered list of every question whose answer changes what gets built, the one that changes the most first, each with your recommended answer. Do not cap the number. Cover what a test will need:
+     - who uses it, and what each role may do;
+     - for each feature, its input and its exact result, and every text a user reads (messages, labels, empty, error and loading states) word for word;
+     - each limit with its unit, and what happens one step past it;
+     - the data it keeps, where, and for how long, and the data it starts with when it replaces a system (which accounts and records, how many);
+     - where it runs (CLI, web, API, mobile, a background job), and any language, framework or host the user already requires; other stack choices are for `/adr`;
+     - external services and integrations, and any design (Figma frames), and how each screen size it does not show should look (recommend one, such as a maximum width);
+     - each name in the idea that can mean more than one product (`azure local` can be Azure Local, the platform on the customer's own servers, or Azurite and the Cosmos DB Emulator on a developer's machine): which one is meant, each by its exact product name, recommending the one the rest of the idea points to;
+     - what the machine needs that the agent cannot set up alone: services or emulators to run, certificates to trust, anything that needs admin rights or `sudo`;
+     - which documents, for whom, in which language;
+     - what must not be built;
+     - each item of the source you would not build as it says, unless the user already ruled on it: what a source names is in scope until the user says otherwise.
+
+   Recommend the answer that keeps what the user already fixed and adds nothing they did not ask for: for a feature the idea does not name (editing, deleting, export, accounts, history), recommend leaving it out and ask whether it is needed. Where the owner had no preference the suggestion was used, and suggestions that added fields to a fixed output format broke other checks in 3 of 27 builds. Do not ask what the idea already answers, or what you can settle without changing behaviour (file names, code layout). If there is nothing to ask, say that you have no questions, why in one line, and your assumptions, and end the turn all the same. If the user says to go on without answering, your recommended answers become assumptions.
+3. **Write `docs/PRD.md`** from the answers on `template.md` in this skill's folder: the text in the user's language, the headings and `Example:` as the template writes them, since `trace.py` reads them. Leave out a section the product does not need, but keep `Out of scope`, and copy the template's `Done when` lines unchanged: they define done for the build that follows, not for this PRD.
+   - One requirement per line, starting with its ID: `FR-1`, `NFR-1`. The documents the user wants are requirements too.
+   - Each requirement has at least one worked example after `Example:`: the input and every result it fixes (the message, the status, what is saved).
+   - Every text a user reads, and every route, key or file name, in double quotes or backticks, exactly as it must appear (`…` is not `...`). A placeholder stands for a part that varies: `"Question {n} of {N}"`. A name, number or date that changes with the data is a placeholder too, never a word that stands for it: `"{admin} removed {member} from the group"`, not "Admin removed Member from the group", which one build showed to users exactly so.
+   - Each limit with its unit and both sides of the boundary: `at most 20 players: the 20th joins, the 21st sees "Room is full"`.
+   - A number in every non-functional requirement; no fast, easy or simple, in any language, without one.
+   - Each rule once; elsewhere point to it by ID (`in the order of FR-13`). Where a PRD stated a rule twice, the build followed the copy nearest the output it was writing.
+   - The answers go into the requirements as examples, with their numbers: the starting data and how many of each kind, each screen size's layout, each target kept and how it is measured (one deferred is a waiver). So does each fact of the user's message or notes that changes what gets built (a format, a rule, a limit, a default, a name), with its exact value: kept only in `Goal`, it is lost to the build. Recommended answers the user did not confirm also go under `Assumptions`, as text with the ID at the end (`- CSV export uses commas (FR-3).`): a line that starts with an ID is read as a requirement.
+   - Nothing the user did not ask for. An idea of yours goes under `Open questions` or in the reply, not into a requirement.
+   - With a source document, `docs/source-map.md`: one line per item, `- "<3 or more words of it>" -> FR-7`, or `-> out of scope: <the user's answer>` (also `waiver:`, and `not a requirement:` for a heading or a legend; `"<first>" .. "<last>"` covers a run of items). Point only to a requirement that states the item's details, not just its topic: each text word for word, each control, icon or indicator, each limit and rule with its numbers, each flow step; `lint` cannot see a missing detail. A PRD written from a 21-page FSD without the map left out eight items nobody had ruled out, among them an eye icon, a typing indicator and four length limits.
+4. **Gate.** Run `python3 .github/skills/prd-to-release/trace.py lint --strict`. It exits 1 and names every requirement with no checkable example or with vague words and no number, a missing out-of-scope section, and an item of the source that `docs/source-map.md` does not account for, so there is no need to read `trace.py`. Fix only what it names, from the answers, and run it again: three runs at most. An item you cannot fix from the answers, or that still fails on the third run, goes to the user: write it under `Open questions` with your recommended answer, and do not invent a value. Then read the whole PRD once for what `lint` cannot see (on that PRD with 10 seeded defects it flagged none): two rules that contradict each other, a requirement nothing reaches (a page no link opens, a command the usage text does not list), one term used in two senses.
+5. **Report and hand off.** Start with the status, in the user's language: `PRD ready: 14 requirements, lint --strict clean` when the gate is clean and no open question changes what gets built, else `PRD NOT READY: FR-7 (why)`. Then the assumptions the user has not confirmed, the items of the source left out with whose decision, and the open questions with your recommended answers. End with the next step:
+   - `/adr` when a choice that is expensive to undo is still open: the language or framework, how data is stored, authentication, hosting, an external service, a public API. It takes a few requests, so this chat is fine.
+   - Then, in a new chat: `/prd-to-release Build <app> from docs/PRD.md.` The build makes hundreds of requests and each re-sends the whole chat, while the PRD already holds what this chat settled. It still opens with its own list of questions, or `No questions`, for the user to answer.
+
+## Coverage rules
+
+- Write requirements by walking `trace.py source --all` in order, table rows cell by cell: each text, control, icon, indicator, choice, default, limit, rule and flow step of an item not ruled out goes into a requirement, even one no rule mentions again. PRDs written from memory lost them.
+- Before the gate, check each item mapped to a requirement with a short script: every number and quoted text in it should appear in the requirement it maps to or its example; add each missing one there. PRDs that passed `lint` still lost rules' numbers and messages.
+- Treat facts in the chat as a source: save the user's message and answers verbatim as Markdown in `docs/source/` and map them in `docs/source-map.md`, so `lint --strict` flags each part the map leaves out. Facts kept only in `Goal`, `Assumptions` or the reply were lost.
+- Every non-functional target of the source or the owner goes in docs/PRD.md with its number: one kept as an NFR line saying how it is measured (tool, device or load), one the owner deferred as a waiver with the owner's reason. A target left out reads as undecided.

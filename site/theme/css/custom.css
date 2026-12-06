@@ -1,0 +1,207 @@
+/* Theme for the Frugal Setup guide (mdBook). Dark by default; palette #08D9D6 (do), #FF2E63 (don't), #252A34, #EAEAEA.
+ * Fonts are the reader's installed Segoe and Cascadia faces; nothing is downloaded. */
+
+:root {
+  /* palette given by the owner */
+  --c-cyan: #08D9D6;
+  --c-slate: #252A34;
+  --c-pink: #FF2E63;
+  --c-mist: #EAEAEA;
+  /* derived for contrast, each named for its job */
+  --c-slate-deep: #1D2129;
+  --c-slate-raise: #2E3440;
+  --c-slate-line: #3B4250;
+  --c-mist-dim: #B4BAC5;
+  --c-paper-light: #F6F6F6;
+  --c-cyan-ink: #066F6D;
+  --c-pink-ink: #C8104A;
+  --c-pink-soft: #FF7A9C;
+  --c-cyan-deep: #0A9490;
+  --c-white: #FFFFFF;
+  --c-slate-ink-2: #4A5160;
+  --c-rule-light: #D3D6DC;
+  --c-faint-light: #8A909C;
+  --c-overlay-dark: rgba(29, 33, 41, 0.6);
+  --c-overlay-light: rgba(37, 42, 52, 0.35);
+
+  --font-body: "Segoe Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Segoe Sans Display", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono-font: "Cascadia Code", "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+  --code-font-size: 0.875em;
+
+  --radius-card: 6px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+  --content-max-width: 820px;
+  --dur-micro: 120ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* dark variant: the default (mdBook coal, also navy and ayu) */
+html.coal, html.navy, html.ayu {
+  --color-scheme: dark;
+  --color-paper: var(--c-slate);
+  --color-paper-2: var(--c-slate-deep);
+  --color-paper-3: var(--c-slate-raise);
+  --color-ink: var(--c-mist);
+  --color-ink-2: var(--c-mist-dim);
+  --color-rule: var(--c-slate-line);
+  --color-do: var(--c-cyan);
+  --color-do-ink: var(--c-cyan);
+  --color-dont: var(--c-pink);
+  --color-dont-ink: var(--c-pink-soft);
+  --color-focus: var(--c-cyan);
+
+  --bg: var(--color-paper);
+  --fg: var(--color-ink);
+  --sidebar-bg: var(--color-paper-2);
+  --sidebar-fg: var(--color-ink-2);
+  --sidebar-non-existant: var(--c-slate-line);
+  --sidebar-active: var(--c-cyan);
+  --sidebar-spacer: var(--c-slate-line);
+  --sidebar-header-border-color: var(--c-cyan);
+  --scrollbar: var(--c-slate-line);
+  --icons: var(--c-mist-dim);
+  --icons-hover: var(--c-cyan);
+  --links: var(--c-cyan);
+  --inline-code-color: var(--c-mist);
+  --theme-popup-bg: var(--c-slate-deep);
+  --theme-popup-border: var(--c-slate-line);
+  --theme-hover: var(--c-slate-raise);
+  --quote-bg: var(--c-slate-raise);
+  --quote-border: var(--c-slate-line);
+  --warning-border: var(--c-pink);
+  --table-border-color: var(--c-slate-line);
+  --table-header-bg: var(--c-slate-deep);
+  --table-alternate-bg: var(--c-slate-raise);
+  --searchbar-border-color: var(--c-slate-line);
+  --searchbar-bg: var(--c-slate-raise);
+  --searchbar-fg: var(--c-mist);
+  --searchbar-shadow-color: var(--c-slate-deep);
+  --searchresults-header-fg: var(--c-mist-dim);
+  --searchresults-border-color: var(--c-slate-line);
+  --searchresults-li-bg: var(--c-slate-raise);
+  --search-mark-bg: var(--c-pink);
+  --blockquote-note-color: var(--c-cyan);
+  --blockquote-tip-color: var(--c-cyan);
+  --blockquote-important-color: var(--c-mist);
+  --blockquote-warning-color: var(--c-pink-soft);
+  --blockquote-caution-color: var(--c-pink);
+  --overlay-bg: var(--c-overlay-dark);
+}
+
+/* light variant (mdBook light, also rust) */
+html.light, html.rust {
+  --color-scheme: light;
+  --color-paper: var(--c-paper-light);
+  --color-paper-2: var(--c-mist);
+  --color-paper-3: var(--c-white);
+  --color-ink: var(--c-slate);
+  --color-ink-2: var(--c-slate-ink-2);
+  --color-rule: var(--c-rule-light);
+  --color-do: var(--c-cyan-deep);
+  --color-do-ink: var(--c-cyan-ink);
+  --color-dont: var(--c-pink);
+  --color-dont-ink: var(--c-pink-ink);
+  --color-focus: var(--c-slate);
+
+  --bg: var(--color-paper);
+  --fg: var(--color-ink);
+  --sidebar-bg: var(--color-paper-2);
+  --sidebar-fg: var(--color-ink);
+  --sidebar-non-existant: var(--c-faint-light);
+  --sidebar-active: var(--c-cyan-ink);
+  --sidebar-spacer: var(--c-rule-light);
+  --sidebar-header-border-color: var(--c-cyan-ink);
+  --scrollbar: var(--c-mist-dim);
+  --icons: var(--c-slate-ink-2);
+  --icons-hover: var(--c-cyan-ink);
+  --links: var(--c-cyan-ink);
+  --inline-code-color: var(--c-slate);
+  --theme-popup-bg: var(--c-white);
+  --theme-popup-border: var(--c-rule-light);
+  --theme-hover: var(--c-mist);
+  --quote-bg: var(--c-white);
+  --quote-border: var(--c-rule-light);
+  --warning-border: var(--c-pink-ink);
+  --table-border-color: var(--c-rule-light);
+  --table-header-bg: var(--c-mist);
+  --table-alternate-bg: var(--c-white);
+  --searchbar-border-color: var(--c-mist-dim);
+  --searchbar-bg: var(--c-white);
+  --searchbar-fg: var(--c-slate);
+  --searchbar-shadow-color: var(--c-rule-light);
+  --searchresults-header-fg: var(--c-slate-ink-2);
+  --searchresults-border-color: var(--c-rule-light);
+  --searchresults-li-bg: var(--c-white);
+  --search-mark-bg: var(--c-pink-soft);
+  --blockquote-note-color: var(--c-cyan-ink);
+  --blockquote-tip-color: var(--c-cyan-ink);
+  --blockquote-important-color: var(--c-slate);
+  --blockquote-warning-color: var(--c-pink-ink);
+  --blockquote-caution-color: var(--c-pink-ink);
+  --overlay-bg: var(--c-overlay-light);
+}
+
+/* Floor */
+/* mdBook sets the root to 62.5% (1rem = 10px); every size in this theme is written for the browser's 16px */
+:root { font-size: 100%; }
+.sidebar-iframe-inner { font-size: 0.875rem; }
+html, body { overflow-x: clip; }
+html { font-family: var(--font-body); }
+body { font-size: 1.0625rem; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* type */
+.content h1, .content h2, .content h3, .content h4 { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.01em; overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
+.content h1 { font-size: 2.25rem; line-height: 1.15; margin-block: 0.4em 0.6em; }
+.content h2 { font-size: 1.5rem; line-height: 1.25; margin-block-start: 2.2em; }
+.content h3 { font-size: 1.2rem; margin-block-start: 1.8em; }
+.content p, .content li { max-width: 68ch; }
+.content a:link, .content a:visited { color: var(--links); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.16em; }
+.content a:hover { text-decoration-thickness: 2px; }
+.content table { font-variant-numeric: tabular-nums; }
+.content td, .content th { vertical-align: top; }
+.content th { font-weight: 600; text-align: start; }
+@media (max-width: 40rem) { .content table { font-size: 0.875rem; } .content td, .content th { padding: 0.35em 0.5em; } }
+.content :not(pre) > code { font-size: var(--code-font-size); padding: 0.1em 0.3em; border-radius: 4px; background: var(--color-paper-3); }
+.content pre > code { border-radius: var(--radius-card); }
+.menu-title { font-family: var(--font-display); font-weight: 600; font-size: 1.25rem; text-align: start; padding-inline-start: 8px; }
+/* wordmark, built by brand.js from the book title */
+.menu-title .brand { color: var(--color-ink); text-decoration: none; }
+.menu-title .brand b { color: var(--color-do); font-weight: 700; }
+.menu-title .brand .brand-name { font-weight: 700; }
+.menu-title .brand .brand-for { color: var(--color-ink-2); font-weight: 500; }
+.menu-title .brand:hover b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.16em; }
+.menu-title .brand:focus-visible { outline: 2px solid var(--color-do); outline-offset: 2px; border-radius: 2px; }
+@media (max-width: 520px) { .menu-title .brand .brand-for { display: none; } }
+.sidebar .chapter li.chapter-item { line-height: 1.45; }
+.sidebar .chapter li.part-title { font-family: var(--font-display); font-weight: 600; color: var(--color-ink); margin-block-start: 1.1em; }
+
+/* lead paragraph under a page title */
+.content p.lede { font-size: 1.25rem; line-height: 1.5; color: var(--color-ink-2); max-width: 60ch; }
+
+/* screenshots; two side by side, one column on a phone */
+.content figure.shot { margin: 1.6em 0; }
+.content figure.shot img { display: block; max-width: 100%; height: auto; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); }
+.content figure.shot figcaption { margin-block-start: 0.5em; font-size: 0.9375rem; color: var(--color-ink-2); max-width: 68ch; }
+.content .shot-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; align-items: start; margin: 1.6em 0 0.6em; }
+.content .shot-pair figure.shot { margin: 0; }
+@media (max-width: 720px) { .content .shot-pair { grid-template-columns: minmax(0, 1fr); } }
+
+/* side by side: what costs (pink, left) against what to do (cyan, right); the first line of each card is its label */
+.content .vs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9em; margin: 1.2em 0 1.8em; }
+.content .vs > div { min-width: 0; padding: 0.15em 1em 0.5em; border-radius: var(--radius-card); background: var(--color-paper-2); border-block-start: 3px solid var(--color-rule); }
+.content .vs > .do { border-block-start-color: var(--color-do); }
+.content .vs > .dont { border-block-start-color: var(--color-dont); }
+.content .vs > div > p:first-child { margin-block: 0.65em 0.35em; font-weight: 700; }
+.content .vs > .do > p:first-child { color: var(--color-do-ink); }
+.content .vs > .dont > p:first-child { color: var(--color-dont-ink); }
+.content .vs p, .content .vs li { max-width: none; font-size: 0.9375rem; }
+.content .vs pre { margin: 0.45em 0; }
+.content .vs pre > code { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 40rem) { .content .vs { grid-template-columns: minmax(0, 1fr); } }
+.content a:active { opacity: 0.8; }

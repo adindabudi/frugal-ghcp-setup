@@ -1,0 +1,1044 @@
+{
+  "profile": "requirement-trace",
+  "version": "0.1.0",
+  "about": "Conformance cases of the requirement-trace profile (README.md in this folder, section 9). Each case is a project: write each file as its lines joined by LF with a final LF, apply the settings, run the checker on the folder (on the spec files listed in spec, or on what the checker finds when spec is absent), then compare the exit code and the report with exit_code and expect.",
+  "cases": [
+    {
+      "name": "ids-start-requirement-lines",
+      "level": "must",
+      "about": "A requirement is a line that starts with an ID: a heading, a list item, a numbered item or a table cell. An ID inside prose defines nothing. A test file links an ID it names.",
+      "spec": ["docs/PRD.md"],
+      "files": {
+        "docs/PRD.md": [
+          "# Sign-in PRD",
+          "",
+          "### FR-1 Sign in with a password",
+          "- **FR-2** Lock the account after five failed sign-ins",
+          "| FR-3 | Show the last sign-in time | high |",
+          "1. NFR-1 A sign-in answers within one second",
+          "Prose that names FR-9 does not define a requirement."
+        ],
+        "tests/test_sign_in.py": [
+          "def test_fr_1_password(): pass",
+          "def test_fr_2_lockout(): pass",
+          "def test_fr_3_last_sign_in(): pass"
+        ]
+      },
+      "exit_code": 1,
+      "expect": {
+        "spec": {"kind": "prd", "files": ["docs/PRD.md"], "match": "id"},
+        "requirements": [
+          {
+            "key": "FR-1",
+            "id": "FR-1",
+            "name": null,
+            "source": {"file": "docs/PRD.md", "line": 3},
+            "status": "covered",
+            "tests": [{"file": "tests/test_sign_in.py", "line": 1}]
+          },
+          {
+            "key": "FR-2",
+            "id": "FR-2",
+            "source": {"file": "docs/PRD.md", "line": 4},
+            "status": "covered",
+            "tests": [{"file": "tests/test_sign_in.py", "line": 2}]
+          },
+          {
+            "key": "FR-3",
+            "id": "FR-3",
+            "source": {"file": "docs/PRD.md", "line": 5},
+            "status": "covered",
+            "tests": [{"file": "tests/test_sign_in.py", "line": 3}]
+          },
+          {
+            "key": "NFR-1",
+            "id": "NFR-1",
+            "source": {"file": "docs/PRD.md", "line": 6},
+            "status": "missing",
+            "tests": [],
+            "waiver": null
+          }
+        ],
+        "summary": {"total": 4, "covered": 3, "waived": 0, "missing": 1},
+        "findings": [{"kind": "missing-test", "blocking": true, "requirements": ["NFR-1"]}]
+      }
+    },
+    {
+      "name": "an-id-counts-anywhere-in-any-spelling",
+      "level": "must",
+      "about": "An ID links wherever it stands in a test file, in a comment or a string too, in any case, with -, _, a space or nothing before the number, and with leading zeros. A line that names it twice is one link.",
+      "spec": ["docs/PRD.md"],
+      "files": {
+        "docs/PRD.md": [
+          "# PRD",
+          "- FR-1 Export a report",
+          "- FR-2 Import a report",
+          "- FR-3 Delete a report",
+          "- FR-4 Rename a report"
+        ],
+        "tests/report_test.go": [
+          "package report",
+          "// FR-1: exported as CSV, see also FR-1",
+          "func Test_FR2_Import(t *testing.T) {}",
+          "var name = \"fr_3\"",
+          "// fr 004 keeps its leading zeros"
+        ]
+      },
+      "exit_code": 0,
+      "expect": {
+        "requirements": [
+          {
+            "key": "FR-1",
+            "status": "covered",
+            "tests": [{"file": "tests/report_test.go", "line": 2}]
+          },
+          {
+            "key": "FR-2",
+            "status": "covered",
+            "tests": [{"file": "tests/report_test.go", "line": 3}]
+          },
+          {
+            "key": "FR-3",
+            "status": "covered",
+            "tests": [{"file": "tests/report_test.go", "line": 4}]
+          },
+          {
+            "key": "FR-4",
+            "status": "covered",
+            "tests": [{"file": "tests/report_test.go", "line": 5}]
+          }
+        ],
+        "summary": {"total": 4, "covered": 4, "waived": 0, "missing": 0},
+        "findings": []
+      }
+    },
+    {
+      "name": "an-id-is-matched-whole",
+      "level": "must",
+      "about": "An ID does not link when a letter comes right before it or a digit right after it: test_nfr_1 names NFR-1, not FR-1, and test_fr_30 names FR-30, not FR-3. An ID that is not a requirement is reported and does not block.",
+      "spec": ["docs/PRD.md"],
+      "files": {
+        "docs/PRD.md": [
+          "# PRD",
+          "- FR-1 Export a report",
+          "- FR-2 Import a report",
+          "- FR-3 Delete a report",
+          "- NFR-1 Export within two seconds"
+        ],
+        "tests/test_whole.py": [
+          "def test_nfr_1_export_time(): pass",
+          "def test_fr_30_bulk_delete(): pass",
+          "def test_fr_2_import(): pass"
+        ]
+      },
+      "exit_code": 1,
+      "expect": {
+        "requirements": [
+          {"key": "FR-1", "status": "missing", "tests": []},
+          {
+            "key": "FR-2",
+            "status": "covered",
+            "tests": [{"file": "tests/test_whole.py", "line": 3}]
+          },
+          {"key": "FR-3", "status": "missing", "tests": []},
+          {
+            "key": "NFR-1",
+            "status": "covered",
+            "tests": [{"file": "tests/test_whole.py", "line": 1}]
+          }
+        ],
+        "summary": {"total": 4, "covered": 2, "waived": 0, "missing": 2},
+        "findings": [
+          {"kind": "missing-test", "blocking": true, "requirements": ["FR-1", "FR-3"]},
+          {"kind": "unknown-id", "blocking": false, "ids": ["FR-30"]}
+        ]
+      }
+    },
+    {
+      "name": "a-longer-id-links-its-parents",
+      "level": "must",
+      "about": "FR-2.1.3 links FR-2.1 and FR-2. It is not an unknown ID, because its parents are requirements.",
+      "spec": ["docs/PRD.md"],
+      "files": {
+        "docs/PRD.md": ["# PRD", "- FR-1 Export a report", "- FR-2 Import a report", "- FR-2.1 Import a CSV file"],
+        "tests/test_import.py": ["# FR-1", "def test_fr_2_1_3_semicolons(): pass"]
+      },
+      "exit_code": 0,
+      "expect": {
+        "requirements": [
+          {
+            "key": "FR-1",
+            "source": {"file": "docs/PRD.md", "line": 2},
+            "status": "covered",
+            "tests": [{"file": "tests/test_import.py", "line": 1}]
+          },
+          {
+            "key": "FR-2",
+            "source": {"file": "docs/PRD.md", "line": 3},
+            "status": "covered",
+            "tests": [{"file": "tests/test_import.py", "line": 2}]
+          },
+          {
+            "key": "FR-2.1",
+            "source": {"file": "docs/PRD.md", "line": 4},
+            "status": "covered",
+            "tests": [{"file": "tests/test_import.py", "line": 2}]
+          }
+        ],
+        "summary": {"total": 3, "covered": 3, "waived": 0, "missing": 0},
+        "findings": []
+      }
+    },
+    {
+      "name": "waivers",
+      "level": "must",
+      "about": "A waiver line in docs/trace.md accounts for a requirement no test links. A requirement that a test links stays covered and keeps its waiver in the report.",
+      "spec": ["docs/PRD.md"],
+      "files": {
+        "docs/PRD.md": [
+          "# PRD",
+          "- FR-1 Export a report",
+          "- FR-2 Import a report",
+          "- FR-3 Delete a report",
+          "- FR-4 Rename a report"
+        ],
+        "tests/test_export.py": ["# FR-1", "# FR-3"],
+        "docs/trace.md": [
+          "# Trace",
+          "",
+          "- FR-2: deferred, the user asked to skip it",
+          "- FR-3: waived, a test was written anyway",
+          "- FR-4: descoped, not in this release"
+        ]
+      },
+      "exit_code": 0,
+      "expect": {
+        "requirements": [
+          {
+            "key": "FR-1",
+            "status": "covered",
+            "tests": [{"file": "tests/test_export.py", "line": 1}],
+            "waiver": null
+          },
+          {
+            "key": "FR-2",
+            "status": "waived",
+            "tests": [],
+            "waiver": "deferred, the user asked to skip it"
+          },
+          {
+            "key": "FR-3",
+            "status": "covered",
+            "tests": [{"file": "tests/test_export.py", "line": 2}],
+            "waiver": "waived, a test was written anyway"
+          },
+          {"key": "FR-4", "status": "waived", "tests": [], "waiver": "descoped, not in this release"}
+        ],
+        "summary": {"total": 4, "covered": 2, "waived": 2, "missing": 0},
+        "findings": []
+      }
+    },
+    {
+      "name": "no-requirements",
+      "level": "must",
+      "about": "A spec without a requirement in scope exits 2 with a no-requirements finding.",
+      "spec": ["docs/PRD.md"],
+      "files": {"docs/PRD.md": ["# PRD", "", "The app lets a user sign in with a password."]},
+      "exit_code": 2,
+      "expect": {
+        "requirements": [],
+        "summary": {"total": 0, "covered": 0, "waived": 0, "missing": 0},
+        "findings": [{"kind": "no-requirements", "blocking": true}]
+      }
+    },
+    {
+      "name": "fixed-prefixes-replace-detection",
+      "level": "must",
+      "about": "When the user fixes the prefixes, only those are IDs: PAY-1 is plain text here, neither a requirement nor an unknown ID.",
+      "spec": ["docs/PRD.md"],
+      "settings": {"prefixes": ["LGN"]},
+      "files": {
+        "docs/PRD.md": [
+          "# PRD",
+          "- PAY-1 Pay by card",
+          "- PAY-2 Pay by bank transfer",
+          "- PAY-3 Refund a payment",
+          "- LGN-1 Sign in",
+          "- LGN-2 Sign out"
+        ],
+        "tests/test_login.py": ["# LGN-1", "# PAY-1"]
+      },
+      "exit_code": 1,
+      "expect": {
+        "requirements": [
+          {
+            "key": "LGN-1",
+            "source": {"file": "docs/PRD.md", "line": 5},
+            "status": "covered",
+            "tests": [{"file": "tests/test_login.py", "line": 1}]
+          },
+          {
+            "key": "LGN-2",
+            "source": {"file": "docs/PRD.md", "line": 6},
+            "status": "missing",
+            "tests": []
+          }
+        ],
+        "summary": {"total": 2, "covered": 1, "waived": 0, "missing": 1},
+        "findings": [{"kind": "missing-test", "blocking": true, "requirements": ["LGN-2"]}]
+      }
+    },
+    {
+      "name": "prefixes-are-detected",
+      "level": "should",
+      "about": "Without fixed prefixes, a prefix that starts 3 lines with different numbers is an ID scheme (PAY); one used on 2 lines is not (LGN), nor is a common word (Step 1, Step 2, Step 3).",
+      "spec": ["docs/PRD.md"],
+      "files": {
+        "docs/PRD.md": [
+          "# PRD",
+          "- PAY-1 Pay by card",
+          "- PAY-2 Pay by bank transfer",
+          "- PAY-3 Refund a payment",
+          "- LGN-1 Sign in",
+          "- LGN-2 Sign out",
+          "1. Step 1 open the page",
+          "2. Step 2 press pay",
+          "3. Step 3 read the receipt"
+        ],
+        "tests/test_pay.py": ["# PAY-1 PAY-2 PAY-3"]
+      },
+      "exit_code": 0,
+      "expect": {
+        "requirements": [
+          {"key": "PAY-1", "status": "covered", "tests": [{"file": "tests/test_pay.py", "line": 1}]},
+          {"key": "PAY-2", "status": "covered", "tests": [{"file": "tests/test_pay.py", "line": 1}]},
+          {"key": "PAY-3", "status": "covered", "tests": [{"file": "tests/test_pay.py", "line": 1}]}
+        ],
+        "summary": {"total": 3, "covered": 3, "waived": 0, "missing": 0},
+        "findings": []
+      }
+    },
+    {
+      "name": "spec-kit-spec-is-found",
+      "level": "should",
+      "about": "With no spec named, a Spec Kit feature spec is found and read for IDs; FR-001 is reported as FR-1.",
+      "files": {
+        "specs/001-sign-in/spec.md": [
+          "# Feature Specification: Sign in",
+          "",
+          "## Requirements",
+          "",
+          "### Functional Requirements",
+          "",
+          "- **FR-001**: System MUST let a user sign in with a password.",
+          "- **FR-002**: System MUST lock an account after five failed sign-ins.",
+          "- **FR-003**: System MUST show the last sign-in time."
+        ],
+        "tests/test_sign_in.py": ["def test_fr_001_password(): pass", "def test_fr_002_lockout(): pass"]
+      },
+      "exit_code": 1,
+      "expect": {
+        "spec": {"kind": "spec-kit", "files": ["specs/001-sign-in/spec.md"], "match": "id"},
+        "requirements": [
+          {
+            "key": "FR-1",
+            "source": {"file": "specs/001-sign-in/spec.md", "line": 7},
+            "status": "covered",
+            "tests": [{"file": "tests/test_sign_in.py", "line": 1}]
+          },
+          {
+            "key": "FR-2",
+            "source": {"file": "specs/001-sign-in/spec.md", "line": 8},
+            "status": "covered",
+            "tests": [{"file": "tests/test_sign_in.py", "line": 2}]
+          },
+          {
+            "key": "FR-3",
+            "source": {"file": "specs/001-sign-in/spec.md", "line": 9},
+            "status": "missing",
+            "tests": []
+          }
+        ],
+        "summary": {"total": 3, "covered": 2, "waived": 0, "missing": 1},
+        "findings": [{"kind": "missing-test", "blocking": true, "requirements": ["FR-3"]}]
+      }
+    },
+    {
+      "name": "openspec-change-in-progress",
+      "level": "must",
+      "about": "The requirements in scope are those a change in progress (a checked task) adds, modifies or renames, applied as openspec archive applies them. A test names one by its name.",
+      "spec": ["openspec"],
+      "files": {
+        "openspec/specs/auth/spec.md": [
+          "# Auth Specification",
+          "",
+          "## Purpose",
+          "Sign-in and sessions.",
+          "",
+          "## Requirements",
+          "",
+          "### Requirement: User Authentication",
+          "The system SHALL issue a token after a successful sign-in.",
+          "",
+          "#### Scenario: Valid credentials",
+          "- WHEN the user signs in with valid credentials",
+          "- THEN the response holds a token",
+          "",
+          "### Requirement: Session Expiration",
+          "The system MUST expire sessions after 30 minutes of inactivity.",
+          "",
+          "#### Scenario: Idle timeout",
+          "- WHEN 30 minutes pass without activity",
+          "- THEN the session ends",
+          "",
+          "### Requirement: Remember Me",
+          "The system SHALL keep a user signed in for 30 days when asked."
+        ],
+        "openspec/changes/add-2fa/proposal.md": ["## Why", "Phishing."],
+        "openspec/changes/add-2fa/tasks.md": ["## 1. Auth", "- [x] 1.1 Add the code step", "- [ ] 1.2 Shorten the session"],
+        "openspec/changes/add-2fa/specs/auth/spec.md": [
+          "# Delta for Auth",
+          "",
+          "## ADDED Requirements",
+          "",
+          "### Requirement: Two-Factor Authentication",
+          "The system MUST ask for a one-time code after the password.",
+          "",
+          "#### Scenario: Code challenge",
+          "- WHEN a user with two-factor authentication signs in",
+          "- THEN the system asks for the code",
+          "",
+          "## MODIFIED Requirements",
+          "",
+          "### Requirement: Session Expiration",
+          "The system MUST expire sessions after 15 minutes of inactivity.",
+          "",
+          "#### Scenario: Idle timeout",
+          "- WHEN 15 minutes pass without activity",
+          "- THEN the session ends",
+          "",
+          "## REMOVED Requirements",
+          "",
+          "### Requirement: Remember Me",
+          "",
+          "## RENAMED Requirements",
+          "- FROM: `### Requirement: User Authentication`",
+          "- TO: `### Requirement: Password Sign-In`"
+        ],
+        "tests/test_auth.py": [
+          "def test_password_sign_in_returns_a_token(): pass",
+          "def test_session_expiration_after_15_minutes(): pass"
+        ]
+      },
+      "exit_code": 1,
+      "expect": {
+        "spec": {
+          "kind": "openspec",
+          "files": ["openspec/specs/auth/spec.md", "openspec/changes/add-2fa/specs/auth/spec.md"],
+          "match": "name"
+        },
+        "requirements": [
+          {
+            "key": "Password Sign-In",
+            "id": null,
+            "name": "Password Sign-In",
+            "source": {"file": "openspec/specs/auth/spec.md", "line": 8},
+            "status": "covered",
+            "tests": [{"file": "tests/test_auth.py", "line": 1}],
+            "change": "add-2fa",
+            "operations": ["RENAMED"]
+          },
+          {
+            "key": "Session Expiration",
+            "id": null,
+            "source": {"file": "openspec/changes/add-2fa/specs/auth/spec.md", "line": 14},
+            "status": "covered",
+            "tests": [{"file": "tests/test_auth.py", "line": 2}],
+            "change": "add-2fa",
+            "operations": ["MODIFIED"]
+          },
+          {
+            "key": "Two-Factor Authentication",
+            "id": null,
+            "source": {"file": "openspec/changes/add-2fa/specs/auth/spec.md", "line": 5},
+            "status": "missing",
+            "tests": [],
+            "change": "add-2fa",
+            "operations": ["ADDED"]
+          }
+        ],
+        "summary": {"total": 3, "covered": 2, "waived": 0, "missing": 1},
+        "findings": [{"kind": "missing-test", "blocking": true, "requirements": ["Two-Factor Authentication"]}]
+      }
+    },
+    {
+      "name": "openspec-change-not-started",
+      "level": "must",
+      "about": "A change with no checked task is not in progress, so there is nothing to check yet.",
+      "spec": ["openspec"],
+      "files": {
+        "openspec/specs/auth/spec.md": [
+          "# Auth Specification",
+          "",
+          "## Purpose",
+          "Sign-in and sessions.",
+          "",
+          "## Requirements",
+          "",
+          "### Requirement: User Authentication",
+          "The system SHALL issue a token after a successful sign-in.",
+          "",
+          "#### Scenario: Valid credentials",
+          "- WHEN the user signs in with valid credentials",
+          "- THEN the response holds a token",
+          "",
+          "### Requirement: Session Expiration",
+          "The system MUST expire sessions after 30 minutes of inactivity.",
+          "",
+          "#### Scenario: Idle timeout",
+          "- WHEN 30 minutes pass without activity",
+          "- THEN the session ends",
+          "",
+          "### Requirement: Remember Me",
+          "The system SHALL keep a user signed in for 30 days when asked."
+        ],
+        "openspec/changes/add-2fa/proposal.md": ["## Why", "Phishing."],
+        "openspec/changes/add-2fa/tasks.md": ["## 1. Auth", "- [ ] 1.1 Add the code step"],
+        "openspec/changes/add-2fa/specs/auth/spec.md": [
+          "# Delta for Auth",
+          "",
+          "## ADDED Requirements",
+          "",
+          "### Requirement: Two-Factor Authentication",
+          "The system MUST ask for a one-time code after the password.",
+          "",
+          "#### Scenario: Code challenge",
+          "- WHEN a user with two-factor authentication signs in",
+          "- THEN the system asks for the code",
+          "",
+          "## MODIFIED Requirements",
+          "",
+          "### Requirement: Session Expiration",
+          "The system MUST expire sessions after 15 minutes of inactivity.",
+          "",
+          "#### Scenario: Idle timeout",
+          "- WHEN 15 minutes pass without activity",
+          "- THEN the session ends",
+          "",
+          "## REMOVED Requirements",
+          "",
+          "### Requirement: Remember Me",
+          "",
+          "## RENAMED Requirements",
+          "- FROM: `### Requirement: User Authentication`",
+          "- TO: `### Requirement: Password Sign-In`"
+        ],
+        "tests/test_auth.py": ["def test_password_sign_in_returns_a_token(): pass"]
+      },
+      "exit_code": 2,
+      "expect": {
+        "spec": {"kind": "openspec"},
+        "requirements": [],
+        "summary": {"total": 0, "covered": 0, "waived": 0, "missing": 0},
+        "findings": [{"kind": "no-requirements", "blocking": true}]
+      }
+    },
+    {
+      "name": "openspec-change-named-by-the-user",
+      "level": "must",
+      "about": "The user can name the changes in progress; then a change with no checked task is checked too.",
+      "spec": ["openspec"],
+      "settings": {"changes": ["add-2fa"]},
+      "files": {
+        "openspec/specs/auth/spec.md": [
+          "# Auth Specification",
+          "",
+          "## Purpose",
+          "Sign-in and sessions.",
+          "",
+          "## Requirements",
+          "",
+          "### Requirement: User Authentication",
+          "The system SHALL issue a token after a successful sign-in.",
+          "",
+          "#### Scenario: Valid credentials",
+          "- WHEN the user signs in with valid credentials",
+          "- THEN the response holds a token",
+          "",
+          "### Requirement: Session Expiration",
+          "The system MUST expire sessions after 30 minutes of inactivity.",
+          "",
+          "#### Scenario: Idle timeout",
+          "- WHEN 30 minutes pass without activity",
+          "- THEN the session ends",
+          "",
+          "### Requirement: Remember Me",
+          "The system SHALL keep a user signed in for 30 days when asked."
+        ],
+        "openspec/changes/add-2fa/proposal.md": ["## Why", "Phishing."],
+        "openspec/changes/add-2fa/tasks.md": ["## 1. Auth", "- [ ] 1.1 Add the code step"],
+        "openspec/changes/add-2fa/specs/auth/spec.md": [
+          "# Delta for Auth",
+          "",
+          "## ADDED Requirements",
+          "",
+          "### Requirement: Two-Factor Authentication",
+          "The system MUST ask for a one-time code after the password.",
+          "",
+          "#### Scenario: Code challenge",
+          "- WHEN a user with two-factor authentication signs in",
+          "- THEN the system asks for the code",
+          "",
+          "## MODIFIED Requirements",
+          "",
+          "### Requirement: Session Expiration",
+          "The system MUST expire sessions after 15 minutes of inactivity.",
+          "",
+          "#### Scenario: Idle timeout",
+          "- WHEN 15 minutes pass without activity",
+          "- THEN the session ends",
+          "",
+          "## REMOVED Requirements",
+          "",
+          "### Requirement: Remember Me",
+          "",
+          "## RENAMED Requirements",
+          "- FROM: `### Requirement: User Authentication`",
+          "- TO: `### Requirement: Password Sign-In`"
+        ],
+        "tests/test_auth.py": [
+          "def test_password_sign_in_returns_a_token(): pass",
+          "def test_session_expiration_after_15_minutes(): pass",
+          "def test_two_factor_authentication_asks_for_a_code(): pass"
+        ]
+      },
+      "exit_code": 0,
+      "expect": {
+        "requirements": [
+          {
+            "key": "Password Sign-In",
+            "status": "covered",
+            "tests": [{"file": "tests/test_auth.py", "line": 1}]
+          },
+          {
+            "key": "Session Expiration",
+            "status": "covered",
+            "tests": [{"file": "tests/test_auth.py", "line": 2}]
+          },
+          {
+            "key": "Two-Factor Authentication",
+            "status": "covered",
+            "tests": [{"file": "tests/test_auth.py", "line": 3}]
+          }
+        ],
+        "summary": {"total": 3, "covered": 3, "waived": 0, "missing": 0},
+        "findings": []
+      }
+    },
+    {
+      "name": "openspec-names-count-where-a-test-names-itself",
+      "level": "must",
+      "about": "A name links in a test's name or title, a declaration under a test annotation, a Gherkin scenario, a Requirement: line, a Playwright tag, an OpenFastTrace tag or the test file's name. In a comment, a helper's name or a parameter it does not.",
+      "spec": ["openspec"],
+      "files": {
+        "openspec/changes/add-reports/tasks.md": ["- [x] 1.1 Build it"],
+        "openspec/changes/add-reports/specs/reports/spec.md": [
+          "## ADDED Requirements",
+          "",
+          "### Requirement: Daily Summary",
+          "The system SHALL provide the daily summary.",
+          "",
+          "### Requirement: Weekly Digest",
+          "The system SHALL provide the weekly digest.",
+          "",
+          "### Requirement: Monthly Invoice",
+          "The system SHALL provide the monthly invoice.",
+          "",
+          "### Requirement: Quarterly Review",
+          "The system SHALL provide the quarterly review.",
+          "",
+          "### Requirement: Yearly Archive",
+          "The system SHALL provide the yearly archive.",
+          "",
+          "### Requirement: Audit Trail",
+          "The system SHALL provide the audit trail.",
+          "",
+          "### Requirement: Data Export",
+          "The system SHALL provide the data export.",
+          "",
+          "### Requirement: Usage Alert",
+          "The system SHALL provide the usage alert.",
+          "",
+          "### Requirement: Password Reset",
+          "The system SHALL provide the password reset.",
+          "",
+          "### Requirement: Low Balance Warning",
+          "The system SHALL provide the low balance warning.",
+          ""
+        ],
+        "tests/test_reports.py": [
+          "def test_daily_summary_lists_yesterday(): pass",
+          "# Weekly Digest is named in this comment only",
+          "def helper_monthly_invoice(): pass",
+          "def test_totals(monthly_invoice_fixture): pass",
+          "# Requirement: Quarterly Review",
+          "# [utest->req~audit-trail~1]"
+        ],
+        "tests/reports.test.js": [
+          "describe(\"yearly archive\", () => {",
+          "  it(\"keeps every closed year\", () => {});",
+          "});",
+          "test(\"export\", { tag: \"@data-export\" }, async () => {});"
+        ],
+        "tests/usage_alert_test.go": ["package reports", "", "func TestFires(t *testing.T) {}"],
+        "tests/AccountTests.java": ["class AccountTests {", "  @Test", "  void passwordReset() {}", "}"],
+        "tests/alerts.feature": ["Feature: Alerts", "  Scenario: Low balance warning is sent"]
+      },
+      "exit_code": 1,
+      "expect": {
+        "requirements": [
+          {
+            "key": "Daily Summary",
+            "source": {"file": "openspec/changes/add-reports/specs/reports/spec.md", "line": 3},
+            "status": "covered",
+            "tests": [{"file": "tests/test_reports.py", "line": 1}]
+          },
+          {
+            "key": "Weekly Digest",
+            "source": {"file": "openspec/changes/add-reports/specs/reports/spec.md", "line": 6},
+            "status": "missing",
+            "tests": []
+          },
+          {"key": "Monthly Invoice", "status": "missing", "tests": []},
+          {
+            "key": "Quarterly Review",
+            "status": "covered",
+            "tests": [{"file": "tests/test_reports.py", "line": 5}]
+          },
+          {
+            "key": "Yearly Archive",
+            "status": "covered",
+            "tests": [{"file": "tests/reports.test.js", "line": 1}]
+          },
+          {
+            "key": "Audit Trail",
+            "status": "covered",
+            "tests": [{"file": "tests/test_reports.py", "line": 6}]
+          },
+          {
+            "key": "Data Export",
+            "status": "covered",
+            "tests": [{"file": "tests/reports.test.js", "line": 4}]
+          },
+          {
+            "key": "Usage Alert",
+            "status": "covered",
+            "tests": [{"file": "tests/usage_alert_test.go"}]
+          },
+          {
+            "key": "Password Reset",
+            "status": "covered",
+            "tests": [{"file": "tests/AccountTests.java", "line": 3}]
+          },
+          {
+            "key": "Low Balance Warning",
+            "status": "covered",
+            "tests": [{"file": "tests/alerts.feature", "line": 2}]
+          }
+        ],
+        "summary": {"total": 10, "covered": 8, "waived": 0, "missing": 2},
+        "findings": [
+          {
+            "kind": "missing-test",
+            "blocking": true,
+            "requirements": ["Weekly Digest", "Monthly Invoice"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "openspec-the-longest-name-wins",
+      "level": "must",
+      "about": "Where two names a text holds overlap, only the longer one links: test_password_sign_in names Password Sign-In, not Sign-In.",
+      "spec": ["openspec"],
+      "files": {
+        "openspec/changes/add-sign-in/tasks.md": ["- [x] 1.1 Build it"],
+        "openspec/changes/add-sign-in/specs/auth/spec.md": [
+          "## ADDED Requirements",
+          "",
+          "### Requirement: Sign-In",
+          "The system SHALL let a user sign in.",
+          "",
+          "### Requirement: Password Sign-In",
+          "The system SHALL check the password at sign-in."
+        ],
+        "tests/test_auth.py": ["def test_password_sign_in_checks_the_hash(): pass"]
+      },
+      "exit_code": 1,
+      "expect": {
+        "requirements": [
+          {"key": "Sign-In", "status": "missing", "tests": []},
+          {
+            "key": "Password Sign-In",
+            "status": "covered",
+            "tests": [{"file": "tests/test_auth.py", "line": 1}]
+          }
+        ],
+        "summary": {"total": 2, "covered": 1, "waived": 0, "missing": 1},
+        "findings": [{"kind": "missing-test", "blocking": true, "requirements": ["Sign-In"]}]
+      }
+    },
+    {
+      "name": "openspec-ids-and-names-in-name-mode",
+      "level": "must",
+      "about": "A name that starts with an ID (once 3 names use the prefix) has that ID as its key. The ID links anywhere in a test file, the name where a test names itself.",
+      "spec": ["openspec"],
+      "files": {
+        "openspec/changes/add-auth/tasks.md": ["- [x] 1.1 Build it"],
+        "openspec/changes/add-auth/specs/auth/spec.md": [
+          "## ADDED Requirements",
+          "",
+          "### Requirement: AUTH-1 Password Sign-In",
+          "The system SHALL check the password at sign-in.",
+          "",
+          "### Requirement: AUTH-2 Session Expiration",
+          "The system MUST end a session after 15 minutes without activity.",
+          "",
+          "### Requirement: AUTH-3 Two-Factor Authentication",
+          "The system MUST ask for a one-time code after the password."
+        ],
+        "tests/test_auth.py": ["# AUTH-1", "def test_session_expiration_after_15_minutes(): pass"]
+      },
+      "exit_code": 1,
+      "expect": {
+        "spec": {"match": "name"},
+        "requirements": [
+          {
+            "key": "AUTH-1",
+            "id": "AUTH-1",
+            "name": "Password Sign-In",
+            "source": {"file": "openspec/changes/add-auth/specs/auth/spec.md", "line": 3},
+            "status": "covered",
+            "tests": [{"file": "tests/test_auth.py", "line": 1}]
+          },
+          {
+            "key": "AUTH-2",
+            "id": "AUTH-2",
+            "name": "Session Expiration",
+            "status": "covered",
+            "tests": [{"file": "tests/test_auth.py", "line": 2}]
+          },
+          {
+            "key": "AUTH-3",
+            "id": "AUTH-3",
+            "name": "Two-Factor Authentication",
+            "status": "missing",
+            "tests": []
+          }
+        ],
+        "summary": {"total": 3, "covered": 2, "waived": 0, "missing": 1},
+        "findings": [{"kind": "missing-test", "blocking": true, "requirements": ["AUTH-3"]}]
+      }
+    },
+    {
+      "name": "openspec-id-mode",
+      "level": "must",
+      "about": "In id mode only IDs link: a test named for Password Sign-In does not cover AUTH-1.",
+      "spec": ["openspec"],
+      "settings": {"match": "id"},
+      "files": {
+        "openspec/changes/add-auth/tasks.md": ["- [x] 1.1 Build it"],
+        "openspec/changes/add-auth/specs/auth/spec.md": [
+          "## ADDED Requirements",
+          "",
+          "### Requirement: AUTH-1 Password Sign-In",
+          "The system SHALL check the password at sign-in.",
+          "",
+          "### Requirement: AUTH-2 Session Expiration",
+          "The system MUST end a session after 15 minutes without activity.",
+          "",
+          "### Requirement: AUTH-3 Two-Factor Authentication",
+          "The system MUST ask for a one-time code after the password."
+        ],
+        "tests/test_auth.py": [
+          "def test_password_sign_in(): pass",
+          "# AUTH-2",
+          "def test_auth_3_asks_for_the_code(): pass"
+        ]
+      },
+      "exit_code": 1,
+      "expect": {
+        "spec": {"kind": "openspec", "match": "id"},
+        "requirements": [
+          {
+            "key": "AUTH-1",
+            "id": "AUTH-1",
+            "name": "Password Sign-In",
+            "status": "missing",
+            "tests": []
+          },
+          {
+            "key": "AUTH-2",
+            "status": "covered",
+            "tests": [{"file": "tests/test_auth.py", "line": 2}]
+          },
+          {
+            "key": "AUTH-3",
+            "status": "covered",
+            "tests": [{"file": "tests/test_auth.py", "line": 3}]
+          }
+        ],
+        "summary": {"total": 3, "covered": 2, "waived": 0, "missing": 1},
+        "findings": [{"kind": "missing-test", "blocking": true, "requirements": ["AUTH-1"]}]
+      }
+    },
+    {
+      "name": "openspec-waiver-by-name",
+      "level": "must",
+      "about": "An OpenSpec requirement is waived by its name, in any case or spelling.",
+      "spec": ["openspec"],
+      "files": {
+        "openspec/changes/add-export/tasks.md": ["- [x] 1.1 Build it"],
+        "openspec/changes/add-export/specs/reports/spec.md": [
+          "## ADDED Requirements",
+          "",
+          "### Requirement: Data Export",
+          "The system SHALL export a report as CSV.",
+          "",
+          "### Requirement: Usage Alert",
+          "The system SHALL warn an admin when usage passes the plan."
+        ],
+        "tests/test_export.py": ["def test_data_export_writes_csv(): pass"],
+        "docs/trace.md": ["- usage alert: deferred, waiting for the mail service"]
+      },
+      "exit_code": 0,
+      "expect": {
+        "requirements": [
+          {
+            "key": "Data Export",
+            "status": "covered",
+            "tests": [{"file": "tests/test_export.py", "line": 1}],
+            "waiver": null
+          },
+          {
+            "key": "Usage Alert",
+            "status": "waived",
+            "tests": [],
+            "waiver": "deferred, waiting for the mail service"
+          }
+        ],
+        "summary": {"total": 2, "covered": 1, "waived": 1, "missing": 0},
+        "findings": []
+      }
+    },
+    {
+      "name": "openspec-one-name-in-two-capabilities",
+      "level": "must",
+      "about": "A name used in two capabilities gets the capability in its key. A test that names it links both: use IDs or distinct names where that matters.",
+      "spec": ["openspec"],
+      "files": {
+        "openspec/changes/add-checks/tasks.md": ["- [x] 1.1 Checks"],
+        "openspec/changes/add-checks/specs/billing/spec.md": [
+          "## ADDED Requirements",
+          "",
+          "### Requirement: Input Validation",
+          "The system SHALL reject an invoice without a customer."
+        ],
+        "openspec/changes/add-checks/specs/shipping/spec.md": [
+          "## ADDED Requirements",
+          "",
+          "### Requirement: Input Validation",
+          "The system SHALL reject a parcel without an address."
+        ],
+        "tests/test_billing.py": ["def test_input_validation_rejects_an_empty_customer(): pass"]
+      },
+      "exit_code": 0,
+      "expect": {
+        "requirements": [
+          {
+            "key": "Input Validation (billing)",
+            "name": "Input Validation",
+            "status": "covered",
+            "tests": [{"file": "tests/test_billing.py", "line": 1}]
+          },
+          {
+            "key": "Input Validation (shipping)",
+            "name": "Input Validation",
+            "status": "covered",
+            "tests": [{"file": "tests/test_billing.py", "line": 1}]
+          }
+        ],
+        "summary": {"total": 2, "covered": 2, "waived": 0, "missing": 0},
+        "findings": []
+      }
+    },
+    {
+      "name": "openspec-every-requirement-in-scope",
+      "level": "should",
+      "about": "The user can put every requirement of the specs in scope, with or without a change.",
+      "spec": ["openspec"],
+      "settings": {"scope": "all"},
+      "files": {
+        "openspec/specs/auth/spec.md": [
+          "# Auth Specification",
+          "",
+          "## Purpose",
+          "Sign-in and sessions.",
+          "",
+          "## Requirements",
+          "",
+          "### Requirement: User Authentication",
+          "The system SHALL issue a token after a successful sign-in.",
+          "",
+          "#### Scenario: Valid credentials",
+          "- WHEN the user signs in with valid credentials",
+          "- THEN the response holds a token",
+          "",
+          "### Requirement: Session Expiration",
+          "The system MUST expire sessions after 30 minutes of inactivity.",
+          "",
+          "#### Scenario: Idle timeout",
+          "- WHEN 30 minutes pass without activity",
+          "- THEN the session ends",
+          "",
+          "### Requirement: Remember Me",
+          "The system SHALL keep a user signed in for 30 days when asked."
+        ],
+        "tests/test_auth.py": ["def test_user_authentication_returns_a_token(): pass"]
+      },
+      "exit_code": 1,
+      "expect": {
+        "requirements": [
+          {
+            "key": "User Authentication",
+            "source": {"file": "openspec/specs/auth/spec.md", "line": 8},
+            "status": "covered",
+            "tests": [{"file": "tests/test_auth.py", "line": 1}],
+            "change": null,
+            "operations": []
+          },
+          {
+            "key": "Session Expiration",
+            "source": {"file": "openspec/specs/auth/spec.md", "line": 15},
+            "status": "missing",
+            "tests": []
+          },
+          {
+            "key": "Remember Me",
+            "source": {"file": "openspec/specs/auth/spec.md", "line": 22},
+            "status": "missing",
+            "tests": []
+          }
+        ],
+        "summary": {"total": 3, "covered": 1, "waived": 0, "missing": 2},
+        "findings": [
+          {
+            "kind": "missing-test",
+            "blocking": true,
+            "requirements": ["Session Expiration", "Remember Me"]
+          }
+        ]
+      }
+    }
+  ]
+}

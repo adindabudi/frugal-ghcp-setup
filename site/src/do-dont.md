@@ -1,0 +1,312 @@
+# Do's and don'ts
+
+<p class="lede">Each habit that costs credits, next to the one to use instead.</p>
+
+## The model and the chat
+
+<div class="vs">
+<div class="dont">
+
+Don't: send the first message on the default model
+
+On an organization default of GPT-6.1 Sol, one "OK" prompt cost **2.2 to 4.4 credits**.
+
+</div>
+<div class="do">
+
+Do: GPT-6 Luna, Medium, picked before the first message
+
+The same prompt: **0.22 credits**. Pick it again in every new chat.
+
+</div>
+</div>
+
+<div class="vs">
+<div class="dont">
+
+Don't: ask for subagents or panels
+
+```text
+Review this with three subagents on different premium models.
+```
+
+Subagents on premium models made the same work cost **74 to 112 times more**, with no gain in quality.
+
+</div>
+<div class="do">
+
+Do: one model, one skill
+
+```text
+/review-change The branch build against main.
+```
+
+One pass on the chat's model, with a command that reproduces each finding.
+
+</div>
+</div>
+
+<div class="vs">
+<div class="dont">
+
+Don't: go on in the build's chat
+
+Two changes, a review and its fixes, done in the build's long chat: **7.75, 6.82 and 17.92 credits** in three repeats.
+
+</div>
+<div class="do">
+
+Do: a new chat per stage
+
+The same work with one new chat per stage: **3.02, 4.37 and 3.54 credits**, with the same results.
+
+</div>
+</div>
+
+## Before the build
+
+<div class="vs">
+<div class="dont">
+
+Don't: build straight from a one-liner
+
+```text
+Build a CLI that splits household bills.
+```
+
+Every gap gets a guess, and you find the guesses in the code.
+
+</div>
+<div class="do">
+
+Do: let the spec stage ask first
+
+```text
+/prd-author A command-line tool that splits shared household bills and prints who owes whom.
+```
+
+With one list of questions before the build, the builds handled **8.7 of 10** planted spec problems correctly on average, against 6.3 without it, for about 0.4 credits more.
+
+</div>
+</div>
+
+<div class="vs">
+<div class="dont">
+
+Don't: wave the questions through
+
+```text
+Whatever you think is best.
+```
+
+In 3 of 27 runs, one of the agent's suggestions added fields to an output format the PRD had fixed, which broke 5 other checks.
+
+</div>
+<div class="do">
+
+Do: answer each one with exact values
+
+```text
+1 and 3 as recommended. 2: at most 20 people; the 21st sees "Household is full".
+```
+
+Exact values become examples in the PRD, and the tests copy them.
+
+</div>
+</div>
+
+<div class="vs">
+<div class="dont">
+
+Don't: write requirements no test can check
+
+```text
+Import is fast, and errors are handled gracefully.
+```
+
+Two careful developers would build two different things.
+
+</div>
+<div class="do">
+
+Do: an ID, an example, the exact text, a number
+
+```text
+FR-12 Import rejects an empty file. Example: import empty.csv
+exits with 1 and prints "The file has no rows."
+NFR-2 Importing 1,000 rows takes under 2 s on a laptop.
+```
+
+Without a time limit in the PRD, all 5 runs kept their naive first design.
+
+</div>
+</div>
+
+<div class="vs">
+<div class="dont">
+
+Don't: hand the agent a binary PDF
+
+```text
+Read the attached FSD.pdf and write the PRD.
+```
+
+With no converter, Luna spent **10 requests (0.80 credits)** on the binary file without reading one sentence.
+
+</div>
+<div class="do">
+
+Do: let `doc-to-md` convert it first
+
+```text
+/prd-author Write the PRD from the attached FSD.
+```
+
+With `frugal-extras` installed, a 21-page FSD became Markdown on the machine in about 2 seconds, with **no model call**.
+
+</div>
+</div>
+
+## During the build
+
+<div class="vs">
+<div class="dont">
+
+Don't: send a generic check
+
+```text
+Check your work.
+```
+
+It fixed **1 of 24** builds that were failing a few tests. The agent said "done" on 12 of the 13 builds it had not fixed.
+
+</div>
+<div class="do">
+
+Do: paste the failing tests, by name
+
+```text
+These tests fail:
+- test_fr_12_import_rejects_empty_csv: expected 400, got 500
+Fix the code, not the tests, then run the test command again.
+```
+
+It fixed **11 of 24**.
+
+</div>
+</div>
+
+<div class="vs">
+<div class="dont">
+
+Don't: move to a premium model for every failure
+
+A premium "fixer" turn fixed as many stuck builds as Luna's own turns, at about **6 times the credits** per fix.
+
+</div>
+<div class="do">
+
+Do: two Luna turns, then one stronger turn
+
+If a test still fails after two Luna turns, use a stronger model for one turn in the same chat, then switch back to Luna. That turn fixed **11 of 16** stuck builds; a third Luna turn fixed 4.
+
+</div>
+</div>
+
+<div class="vs">
+<div class="dont">
+
+Don't: stop at the first green build
+
+A build's own tests caught about **two thirds** of planted faults.
+
+</div>
+<div class="do">
+
+Do: `/tighten-tests` in a new chat
+
+One request raised that to about **85%**, for about 2 credits.
+
+</div>
+</div>
+
+<div class="vs">
+<div class="dont">
+
+Don't: send your guess about a bug's cause
+
+```text
+The settle output is wrong, probably the rounding in utils.py. Fix it.
+```
+
+A guess sends the agent to where you looked, which may not be where the bad value starts.
+
+</div>
+<div class="do">
+
+Do: the symptom, the steps, what you saw and expected
+
+```text
+/fix-bug settle prints a wrong amount for a bill shared by three.
+Steps: splitbill settle examples/three.csv
+Seen: Ben pays Ana 30.01
+Expected: Ben pays Ana 30.00 (FR-1)
+```
+
+When a report leaves out a fact, the agent asks one question before it edits. With that rule, **13 of 20** thin reports were fixed, against 6 of 20 without it.
+
+</div>
+</div>
+
+## Tools and safety
+
+<div class="vs">
+<div class="dont">
+
+Don't: let the agent write facts it does not know from memory
+
+On Azure Bicep tasks that needed role IDs and model versions Luna did not know, **14 of 24** runs passed with only `web_fetch`. A wrong role ID still compiles, and it can grant the wrong access.
+
+</div>
+<div class="do">
+
+Do: give it a docs tool
+
+With `docs-lookup` from `frugal-extras`, **23 of 24** runs passed, at 0.45 times the credits. With the Microsoft Learn MCP server, 22 of 24, at 0.77 times.
+
+</div>
+</div>
+
+<div class="vs">
+<div class="dont">
+
+Don't: load long rules or a whole workflow on every request
+
+Always-on workflows and long security texts cost **1.3 to 5 times the credits**, with no measured gain.
+
+</div>
+<div class="do">
+
+Do: three short rules; the product's rules go in the PRD
+
+About 250 tokens a request, and a rule in the PRD gets a test.
+
+</div>
+</div>
+
+<div class="vs">
+<div class="dont">
+
+Don't: allow every command outside a sandbox
+
+Then every question from the guard was approved without a person seeing it: **4 of 4**.
+
+</div>
+<div class="do">
+
+Do: manual permissions; allow repeats exactly
+
+Select **Allow Exact Command in this Session** for the test command and `trace.py`, and read the other commands before you approve them.
+
+</div>
+</div>

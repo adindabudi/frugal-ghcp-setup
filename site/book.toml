@@ -1,0 +1,25 @@
+[book]
+title = "Frugal Setup for GitHub Copilot"
+authors = ["adindabudi"]
+language = "en"
+src = "src"
+description = "Spec-driven development for GitHub Copilot: quality, complete software on a low-cost model, for new projects and for code that exists."
+
+[output.html]
+default-theme = "coal"
+preferred-dark-theme = "coal"
+git-repository-url = "https://github.com/adindabudi/frugal-ghcp-setup"
+edit-url-template = "https://github.com/adindabudi/frugal-ghcp-setup/edit/main/site/{path}"
+site-url = "/frugal-ghcp-setup/"
+additional-css = ["theme/css/custom.css", "theme/css/diagrams.css"]
+additional-js = ["theme/js/brand.js"]
+mathjax-support = false
+no-section-label = true
+
+[output.html.fold]
+enable = true
+level = 1
+
+[output.html.search]
+limit-results = 20
+use-boolean-and = true
