@@ -3,6 +3,13 @@
 The plugins in `plugins/` share one version (`VERSION` in `tools/build_plugins.py`). Each entry says what changed for
 someone who installed them.
 
+## Unreleased
+
+- `frugal`: when the tests fail at the start of `/change` or `/fix-bug`, `change.py` names the first line that
+  reports a failure. It used to take the first line with "error" or "fail" in it, which could be a test that had
+  passed, such as `test_join_pin_errors`. Its start and its check also show the lines that report a failure, then
+  the last lines, as `trace.py` does since 0.1.1.
+
 ## 0.1.1 - 2026-12-06
 
 - `frugal-extras`: `/correct` and its stop-check hook give their measurements by date and no longer name the

@@ -266,13 +266,53 @@ def timeout_message(timeout):
             "twice the time one run takes, and run again" % timeout)
 
 
+def indent_of(line):
+    return len(line) - len(line.lstrip())
+
+
 def tail(text, lines=25):
-    return "\n".join(line[:300] for line in text.splitlines()[-lines:])
+    """What a reader needs of a failing test run: a short output whole; of a long one, the lines that report a failure
+    (with up to two more-indented lines under each, where a runner prints the error), then its last lines. A test
+    script that cleaned up after its tests (docker compose down) printed 25 lines after them, and only those showed."""
+    rows = [line[:300] for line in text.strip().splitlines()]
+    if len(rows) <= lines:
+        return "\n".join(rows)
+    end, room, keep = len(rows) - lines // 2, lines - lines // 2, set()
+    for i in reversed(range(end)):
+        if len(keep) >= room:
+            break
+        if FAILED_LINE.match(rows[i]):
+            keep.add(i)
+            for j in range(i + 1, min(i + 3, end)):
+                if not rows[j].strip() or indent_of(rows[j]) <= indent_of(rows[i]):
+                    break
+                keep.add(j)
+    if not keep:
+        return "\n".join(rows[-lines:])
+    out, last = [], -1
+    for i in sorted(keep)[-room:] + list(range(end, len(rows))):
+        if i > last + 1:
+            out.append("[...]")
+        out.append(rows[i])
+        last = i
+    return "\n".join(out)
+
+
+FAILED_LINE = re.compile(r"(?i)^\s*(?:not ok\b|fail(?:ed|ure|ures|ing)?\b|-{3} fail\b|\S*error\b|assert|traceback\b|"
+                         r"panicked\b|# fail [1-9]|\u2139 fail [1-9]|[\u2716\u2717\u00d7\u25cf]\s)")
+PASSED_LINE = re.compile(r"(?i)^\s*(?:[\u2714\u2713]|ok\b|pass(?:ed)?\b|\[pass\])")
 
 
 def first_error(text):
-    for line in text.splitlines():
-        if re.search(r"error|fail|exception|traceback|not found|cannot|no module", line, re.I):
+    """The first line that reports a failure; a passing test is never it. Matching any line with "error" in it once
+    named `\u2714 test_join_pin_errors...`, a test that had passed, as the failure at the start."""
+    lines = text.splitlines()
+    for line in lines:
+        if FAILED_LINE.match(line):
+            return line.strip()[:200]
+    loose = re.compile(r"error|fail|exception|traceback|not found|cannot|no module", re.I)
+    for line in lines:
+        if loose.search(line) and not PASSED_LINE.match(line):
             return line.strip()[:200]
     return (text.strip().splitlines() or [""])[-1][:200]
 

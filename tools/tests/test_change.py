@@ -325,6 +325,26 @@ class ChangeGateTest(unittest.TestCase):
 
 
 class GateRulesTest(unittest.TestCase):
+    def test_the_first_error_is_never_a_passing_test(self):
+        # a passing test named ..._errors_... was reported as the failure at the start (6 Dec 2026)
+        node = ("\u2714 test_fr_22_join_pin_errors_and_wrong_pin_rate_limit (1892ms)\n\u2714 test_fr_23 (5ms)\n"
+                "\u2716 test_fr_30_streak (43855ms)\n\u2139 fail 1\n Container app-1 Removed\n")
+        self.assertEqual(change.first_error(node), "\u2716 test_fr_30_streak (43855ms)")
+        self.assertEqual(change.first_error("ok 1 - test_errors_are_shown\nnot ok 2 - test_b\n"), "not ok 2 - test_b")
+        self.assertEqual(change.first_error("PASSED test_error_page\nsomething cannot connect\n"),
+                         "something cannot connect")
+        self.assertEqual(change.first_error("all done\n"), "all done")
+
+    def test_a_failing_run_shows_its_failures_not_only_the_cleanup_after_them(self):
+        out = "\n".join(["\u2714 test_%d (5ms)" % i for i in range(30)] + [
+            "\u2716 test_fr_30_streak (43855ms)", "  locator.waitFor: Timeout 10000ms exceeded.", "  Call log:"]
+            + [" Container app-%d Removed" % i for i in range(25)])
+        shown = change.tail(out)
+        self.assertIn("\u2716 test_fr_30_streak (43855ms)\n  locator.waitFor: Timeout 10000ms exceeded.", shown)
+        self.assertIn("Container app-24 Removed", shown)
+        self.assertNotIn("test_29 (5ms)", shown)
+        self.assertEqual(change.tail("a\nb"), "a\nb")
+
     def test_a_removed_test_name_with_a_colon_or_comma_can_be_noted(self):
         state = {"notes": [{"text": "removed GET /api: returns 200: the route is gone"},
                            {"text": "removed rejects empty, null and undefined input: the check moved"},
