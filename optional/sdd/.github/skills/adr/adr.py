@@ -49,6 +49,8 @@ SECTIONS = (("context", ("context",)),
 UNDO = re.compile(r"undo cost", re.I)
 ITEM = re.compile(r"^ ?(?:\d+[.)]|[-*+])\s+\S")
 NONE = re.compile(r"^(none|-|n/a)\.?$", re.I)
+FENCE = re.compile(r"^(\s*)(`{3,}|~{3,})(.*)$")
+BLOCK_START = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|#{1,6}\s|\|)")  # a list item, a heading or a table row
 # any ID-like token of the PRD; an ADR's `Requirements:` line is read strictly (capitals, no space), so that
 # "IPv4" or "a limit of 2" next to the IDs is not taken for one
 PRD_ID = re.compile(r"(?<![\w-])([A-Za-z]{1,8}(?:[-_][A-Za-z]{1,8})?)[-_ ]?0*(\d{1,4}(?:[._]\d{1,3})*)(?!\w)")
@@ -134,19 +136,49 @@ def named_ids(reqs):
     return list(dict.fromkeys(canon(p, n) for p, n in ID.findall(reqs)))
 
 
+def fence_mask(lines):
+    """For each line, whether it is fenced code or one of its fences, where Markdown structure is only text (a YAML
+    list, `## ` in an example), as trace.py reads it: a fence in a list item ends where the item does, and a fence that
+    is never closed hides nothing."""
+    mask, i = [False] * len(lines), 0
+    while i < len(lines):
+        opener = FENCE.match(lines[i].expandtabs(4))
+        if not opener or opener.group(2)[0] == "`" and "`" in opener.group(3):
+            i += 1
+            continue
+        indent, fence, end = len(opener.group(1)), opener.group(2), None
+        closer = re.compile(r"^\s*%s{%d,}\s*$" % (re.escape(fence[0]), len(fence)))
+        for j in range(i + 1, len(lines)):
+            line = lines[j].expandtabs(4)
+            if closer.match(line):
+                end = j
+                break
+            if indent and len(line) - len(line.lstrip()) < indent and BLOCK_START.match(line):
+                end = j - 1
+                break
+        if end is None:
+            i += 1
+            continue
+        mask[i:end + 1] = [True] * (end + 1 - i)
+        i = end + 1
+    return mask
+
+
 def parse(path):
     """{"number", "title", "status", "date", "requirements", "sections": {key: [lines]}} of one ADR file."""
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     adr = {"number": None, "title": None, "fields": {}, "sections": {}}
     current = None
-    for line in lines:
-        heading = re.match(r"^##\s+(.+?)\s*$", line)
+    for line, fenced in zip(lines, fence_mask(lines)):
+        heading = None if fenced else re.match(r"^##\s+(.+?)\s*$", line)
         if heading:
             name = heading.group(1).strip("*_ ").lower()
             current = next((key for key, names in SECTIONS if name in names), "other:" + name)
             adr["sections"].setdefault(current, [])
             continue
         if current is None:
+            if fenced:
+                continue
             title = TITLE.match(line)
             if title and adr["number"] is None:
                 adr["number"], adr["title"] = title.group(1), title.group(2)
@@ -161,10 +193,12 @@ def parse(path):
 
 
 def options_of(lines):
-    """The option blocks of an Options section: one per ### heading, else one per top-level list item."""
-    starts = [i for i, line in enumerate(lines) if line.startswith("### ")]
+    """The option blocks of an Options section: one per ### heading, else one per top-level list item, outside fenced
+    code."""
+    fenced = fence_mask(lines)
+    starts = [i for i, line in enumerate(lines) if not fenced[i] and line.startswith("### ")]
     if not starts:
-        starts = [i for i, line in enumerate(lines) if ITEM.match(line)]
+        starts = [i for i, line in enumerate(lines) if not fenced[i] and ITEM.match(line)]
     return ["\n".join(lines[s:e]) for s, e in zip(starts, starts[1:] + [len(lines)])]
 
 

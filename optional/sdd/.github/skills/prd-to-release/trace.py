@@ -628,13 +628,54 @@ def load_spec(root, explicit, view="build"):
         return openspec_spec(root, prds[0], view)
     files = [p for p in prds if p.exists()]
     reqs, prefixes = requirements(files)
-    return Spec(root, prds, files, reqs, prefixes, requirement_blocks(list(read_lines(files)), prefixes))
+    return Spec(root, prds, files, reqs, prefixes, requirement_blocks(list(prd_lines(files)), prefixes))
 
 
 def read_lines(prds):
     for prd in prds:
         if prd.exists():
             yield from prd.read_text(encoding="utf-8", errors="replace").splitlines()
+
+
+FENCE = re.compile(r"^(\s*)(`{3,}|~{3,})(.*)$")
+BLOCK_START = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|#{1,6}\s|\|)")  # a list item, a heading or a table row
+
+
+def fence_mask(lines):
+    """For each line, whether it is fenced code or one of its fences, where Markdown structure is only text: `# a
+    comment`, `| a pipe` or `- FR-9` in an example. A fence in a list item also ends where the item does, at a less
+    indented list item, heading or table row, and a fence that is never closed hides nothing, so a typo cannot hide
+    the requirements after it."""
+    mask, i = [False] * len(lines), 0
+    while i < len(lines):
+        opener = FENCE.match(lines[i].expandtabs(4))
+        if not opener or opener.group(2)[0] == "`" and "`" in opener.group(3):
+            i += 1
+            continue
+        indent, fence, end = len(opener.group(1)), opener.group(2), None
+        closer = re.compile(r"^\s*%s{%d,}\s*$" % (re.escape(fence[0]), len(fence)))
+        for j in range(i + 1, len(lines)):
+            line = lines[j].expandtabs(4)
+            if closer.match(line):
+                end = j
+                break
+            if indent and len(line) - len(line.lstrip()) < indent and BLOCK_START.match(line):
+                end = j - 1
+                break
+        if end is None:
+            i += 1
+            continue
+        mask[i:end + 1] = [True] * (end + 1 - i)
+        i = end + 1
+    return mask
+
+
+def prd_lines(prds):
+    """(line, fenced) for each line of the PRDs (fence_mask)."""
+    for prd in prds:
+        if prd.exists():
+            lines = prd.read_text(encoding="utf-8", errors="replace").splitlines()
+            yield from zip(lines, fence_mask(lines))
 
 
 def prefixes_of(lines):
@@ -652,7 +693,7 @@ def prefixes_of(lines):
 
 
 def requirements(prds):
-    lines = list(read_lines(prds))
+    lines = [line for line, fenced in prd_lines(prds) if not fenced]
     prefixes = prefixes_of(lines)
     found = {}
     for line in lines:
@@ -663,18 +704,18 @@ def requirements(prds):
     return found, prefixes
 
 
-def requirement_blocks(lines, prefixes):
+def requirement_blocks(marked, prefixes):
     """Each requirement with the lines that belong to it: its own line, then the lines up to the next requirement,
-    heading or table row. A table-row requirement is its row."""
+    heading or table row, of the (line, fenced) pairs prd_lines gives. A table-row requirement is its row."""
     blocks, current = collections.OrderedDict(), None
-    for line in lines:
-        m = CANDIDATE.match(line)
+    for line, fenced in marked:
+        m = None if fenced else CANDIDATE.match(line)
         if m and norm_prefix(m.group(1)) in prefixes:
             current = canon(m.group(1), m.group(2))
             blocks.setdefault(current, []).append(line[m.end():])
             if line.lstrip().startswith("|"):
                 current = None
-        elif re.match(r"^\s*(#{1,6}\s|\|)", line):
+        elif not fenced and re.match(r"^\s*(#{1,6}\s|\|)", line):
             current = None
         elif current:
             blocks[current].append(line)
@@ -910,7 +951,9 @@ def adr_states(root):
             lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         except OSError:
             lines = []
-        for line in lines:
+        for line, fenced in zip(lines, fence_mask(lines)):
+            if fenced:
+                continue
             if line.startswith("## "):
                 break
             field = ADR_STATUS.match(line)
@@ -2070,7 +2113,8 @@ def locked_requirements(root, spec):
         text = git(root, "show", "%s:./%s" % (words[0], rel))
         if text is None:
             return None
-        lines += text.splitlines()
+        rows = text.splitlines()
+        lines += [line for line, fenced in zip(rows, fence_mask(rows)) if not fenced]
     found = set()
     for line in lines:
         m = CANDIDATE.match(line)
@@ -2173,21 +2217,24 @@ def source_excerpt(text, quote, size=300):
 
 def requirement_source(spec, rid):
     """(file, first line number, lines) of a requirement: its own line, then the lines up to the next requirement,
-    heading or table row; an OpenSpec requirement is its `### Requirement:` block."""
+    heading or table row outside fenced code; an OpenSpec requirement is its `### Requirement:` block."""
     if rid in spec.sources:
         return spec.sources[rid]
     prefixes = spec.prefixes
     for prd in spec.files:
         lines = prd.read_text(encoding="utf-8", errors="replace").splitlines()
+        fenced = fence_mask(lines)
         for i, line in enumerate(lines):
-            m = CANDIDATE.match(line)
+            m = None if fenced[i] else CANDIDATE.match(line)
             if not (m and norm_prefix(m.group(1)) in prefixes and canon(m.group(1), m.group(2)) == rid):
                 continue
             block = [line]
             if not line.lstrip().startswith("|"):
-                for following in lines[i + 1:]:
-                    n = CANDIDATE.match(following)
-                    if (n and norm_prefix(n.group(1)) in prefixes) or re.match(r"^\s*(#{1,6}\s|\|)", following):
+                for j in range(i + 1, len(lines)):
+                    following = lines[j]
+                    n = None if fenced[j] else CANDIDATE.match(following)
+                    if (n and norm_prefix(n.group(1)) in prefixes) or not fenced[j] and re.match(
+                            r"^\s*(#{1,6}\s|\|)", following):
                         break
                     block.append(following)
             while block and not block[-1].strip():
@@ -2438,8 +2485,9 @@ def report_requirements(spec, reqs, cov, waived):
     """Each requirement of the report: key, ID, name, text, where it starts, status, the tests that name it, waiver."""
     starts = {rid: (path, line) for rid, (path, line, _) in spec.sources.items()}
     for path in [] if spec.openspec else spec.files:
-        for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-            m = CANDIDATE.match(line)
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        for number, (line, fenced) in enumerate(zip(lines, fence_mask(lines)), 1):
+            m = None if fenced else CANDIDATE.match(line)
             if m and norm_prefix(m.group(1)) in spec.prefixes:
                 starts.setdefault(canon(m.group(1), m.group(2)), (path, number))
     out = []

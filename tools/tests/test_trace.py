@@ -1769,5 +1769,58 @@ class CodeIdTest(unittest.TestCase):
         self.assertEqual(out, "")
 
 
+FENCED_PRD = """# PRD
+
+- **FR-1** `POST /api/v1/payments` creates a payment.
+
+  ```json
+  {"amount": 50000, "currency": "IDR"}
+  ```
+
+- **FR-2** An amount of 0 returns 400.
+
+  ```bash
+  # a bad amount
+  curl -X POST localhost:8080/api/v1/payments -d '{"amount": 0}' \\
+  | jq .code
+  ```
+
+  The body holds the code `ERR-001`.
+
+How to write one, as an example:
+
+```markdown
+- FR-3 An example requirement.
+- ERR-001 An example code.
+- ERR-002 Another.
+- ERR-003 And another.
+```
+
+- **FR-3** List the payments.
+"""
+
+
+class FencedCodeTest(unittest.TestCase):
+    def test_lines_in_fenced_code_are_only_text_of_the_requirement_above(self):
+        root = project({}, prd=FENCED_PRD)
+        rc, out = trace(root, "init")
+        self.assertEqual(out.splitlines()[1:], ["FR-1       POST /api/v1/payments creates a payment.",
+                                                "FR-2       An amount of 0 returns 400.",
+                                                "FR-3       List the payments."])
+        rc, out = run(root, "show", "FR-2")
+        self.assertIn("  # a bad amount\n", out)
+        self.assertIn("  | jq .code\n", out)
+        self.assertIn("The body holds the code `ERR-001`.", out)
+        report = json.loads(run(root, "check", "--json")[1])
+        self.assertEqual([(r["key"], r["source"]["line"]) for r in report["requirements"]],
+                         [("FR-1", 3), ("FR-2", 9), ("FR-3", 28)])
+
+    def test_a_fence_in_a_list_item_ends_with_it_and_one_never_closed_hides_nothing(self):
+        prd = ("# PRD\n- **FR-1** One.\n  ```json\n  {\"a\": 1}\n- **FR-2** Two.\n- **FR-3** Three.\n\n"
+               "```text\n- **FR-4** Four, after a fence nobody closed.\n")
+        rc, out = trace(project({}, prd=prd), "init")
+        self.assertEqual([line.split()[0] for line in out.splitlines()[1:]], ["FR-1", "FR-2", "FR-3", "FR-4"])
+
+
 if __name__ == "__main__":
     unittest.main()

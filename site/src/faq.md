@@ -42,6 +42,12 @@ The status line at the start of the reply comes from a script (`trace.py check -
 **Our spec is a PDF or Word file.**
 Install `frugal-extras` and attach the file to `/prd-author`. `doc-to-md` turns it into Markdown on your machine first, with no model call.
 
+**Can the PRD or an ADR hold API details, such as a JSON body?**
+Yes. Put a body, a response or a command in a fenced code block (```` ```json ````, ```` ```bash ````) under the requirement: the checks read it as that requirement's text. Three things to watch:
+- JSON written in a sentence without backticks counts as text the app must show, so `check` looks for its sample values in the code. Use backticks or a code block.
+- A table that starts each row with a code, such as `| ERR-001 | ... |` on three rows, turns each code into a requirement. Start the row with something else: `| 400 | ERR-001 | ... |`.
+- In docs other than the PRD, such as an ADR or `docs/api.md`, `docs_check.py` runs every ```` ```console ```` block and compares its output. Use ```` ```bash ```` for a command the reader runs.
+
 **Does it send my code anywhere?**
 The plugins have no server; their scripts run on your machine. Only optional parts connect to other services, and only when used: `docs-lookup` sends questions and package names to Microsoft Learn, Context7, package registries and OSV (the Open Source Vulnerabilities database); `figma-export` calls Figma with your token; and a decision model you set up for the guard receives the text of each command it judges. See [what runs](reference.md#what-runs-and-what-it-can-reach).
 

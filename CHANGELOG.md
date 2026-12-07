@@ -18,6 +18,12 @@ someone who installed them.
 - `frugal`: `change.py check` fails when the change leaves such an ID that was not there at the start. When a match
   is not an ID, such as a model number, `change.py note "not an ID <file>: <why>"` lets it through. A change started
   with an older `change.py` is not held to it.
+- `frugal` and `frugal-gate`: `trace.py` reads fenced code in the PRD (```` ```json ````, ```` ```bash ````) as text
+  of the requirement above it. A `# comment` or a line that starts with `|` in a code block no longer cuts that
+  requirement short in `show` and in the checks, and a line in a code block no longer starts a requirement or an ID
+  scheme. A code block in a list item ends with the item, and one that is never closed hides nothing.
+- `frugal`: `adr.py check` reads fenced code as text too, so a YAML list or a `## ` line in a code block is no longer
+  an option or a section.
 
 ## 0.1.2 - 2026-12-06
 

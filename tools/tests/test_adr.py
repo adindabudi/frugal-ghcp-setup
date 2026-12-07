@@ -101,6 +101,13 @@ class AdrTest(unittest.TestCase):
         self.assertIn("number 0001 is used by 2 files", out)
         self.assertIn("0003-later.md: superseded by 0009, which is not another ADR", out)
 
+    def test_code_in_an_adr_is_only_text(self):
+        option = "2. One JSON file. Undo cost: small now, but a rewrite once notes need queries.\n"
+        fenced = FILLED.replace(option, option + "\n```yaml\n- name: notes\n  path: notes.json\n## not a section\n```\n")
+        root = project({"docs/PRD.md": PRD, "docs/adr/0001-store.md": fenced})
+        rc, out = adr(root, "check")
+        self.assertEqual(rc, 0, out)
+
     def test_requirements_none_is_accepted(self):
         for value in ("none", "None.", "-", "n/a"):
             text = FILLED.replace("Requirements: FR-1, NFR-2", "Requirements: " + value)
