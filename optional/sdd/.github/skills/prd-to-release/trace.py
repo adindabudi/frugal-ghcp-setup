@@ -639,6 +639,9 @@ def read_lines(prds):
 
 FENCE = re.compile(r"^(\s*)(`{3,}|~{3,})(.*)$")
 BLOCK_START = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|#{1,6}\s|\|)")  # a list item, a heading or a table row
+# what ends a requirement's text: a heading, or a table row not indented into the requirement's list item (a table of
+# its fields or error codes indented under it belongs to it)
+BLOCK_END = re.compile(r"^\s*#{1,6}\s|^ ?\|")
 
 
 def fence_mask(lines):
@@ -706,7 +709,7 @@ def requirements(prds):
 
 def requirement_blocks(marked, prefixes):
     """Each requirement with the lines that belong to it: its own line, then the lines up to the next requirement,
-    heading or table row, of the (line, fenced) pairs prd_lines gives. A table-row requirement is its row."""
+    heading or table row (BLOCK_END), of the (line, fenced) pairs prd_lines gives. A table-row requirement is its row."""
     blocks, current = collections.OrderedDict(), None
     for line, fenced in marked:
         m = None if fenced else CANDIDATE.match(line)
@@ -715,7 +718,7 @@ def requirement_blocks(marked, prefixes):
             blocks.setdefault(current, []).append(line[m.end():])
             if line.lstrip().startswith("|"):
                 current = None
-        elif not fenced and re.match(r"^\s*(#{1,6}\s|\|)", line):
+        elif not fenced and BLOCK_END.match(line):
             current = None
         elif current:
             blocks[current].append(line)
@@ -2062,8 +2065,9 @@ def plan_sections(root, spec, parents=True):
     if spec.openspec or not path.exists():
         return []
     mention, sections = mention_regex(spec.prefixes), [["(before the first heading)", set()]]
-    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        if re.match(r"^\s*#{1,6}\s", line):
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    for line, fenced in zip(lines, fence_mask(lines)):
+        if not fenced and re.match(r"^\s*#{1,6}\s", line):
             sections.append([line.strip().lstrip("#").strip(), set()])
         for m in mention.finditer(line):
             rid = canon(m.group(1), m.group(2))
@@ -2217,7 +2221,7 @@ def source_excerpt(text, quote, size=300):
 
 def requirement_source(spec, rid):
     """(file, first line number, lines) of a requirement: its own line, then the lines up to the next requirement,
-    heading or table row outside fenced code; an OpenSpec requirement is its `### Requirement:` block."""
+    heading or table row (BLOCK_END) outside fenced code; an OpenSpec requirement is its `### Requirement:` block."""
     if rid in spec.sources:
         return spec.sources[rid]
     prefixes = spec.prefixes
@@ -2233,8 +2237,7 @@ def requirement_source(spec, rid):
                 for j in range(i + 1, len(lines)):
                     following = lines[j]
                     n = None if fenced[j] else CANDIDATE.match(following)
-                    if (n and norm_prefix(n.group(1)) in prefixes) or not fenced[j] and re.match(
-                            r"^\s*(#{1,6}\s|\|)", following):
+                    if (n and norm_prefix(n.group(1)) in prefixes) or not fenced[j] and BLOCK_END.match(following):
                         break
                     block.append(following)
             while block and not block[-1].strip():

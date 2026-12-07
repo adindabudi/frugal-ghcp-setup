@@ -563,6 +563,13 @@ class TraceTest(unittest.TestCase):
         rc, out = trace(project({"docs/plan.md": "## M1\nFR-1 FR-2 FR-3\n## M2\nNFR-1\n"}), "plan")
         self.assertEqual(rc, 0, out)
 
+    def test_a_code_block_in_a_milestone_does_not_start_another(self):
+        plan = "## M1 Core\n- FR-1, FR-2\n\n```bash\n# run the demo\n./demo.sh\n```\n\n- FR-3\n\n## M2 Rest\n- NFR-1\n"
+        rc, out = trace(project({"docs/plan.md": plan}), "plan")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("M1 Core: 3", out)
+        self.assertNotIn("run the demo", out)
+
     def test_plan_without_a_plan_file_says_what_to_write(self):
         rc, out = trace(project({}), "plan")
         self.assertEqual(rc, 2)
@@ -1800,7 +1807,18 @@ How to write one, as an example:
 """
 
 
-class FencedCodeTest(unittest.TestCase):
+class RequirementTextTest(unittest.TestCase):
+    def test_a_table_indented_under_a_requirement_belongs_to_it_and_one_that_is_not_ends_it(self):
+        prd = ("# PRD\n- **FR-1** Create a payment with these fields:\n\n  | Field | Type |\n  |---|---|\n"
+               "  | `amount` | number |\n\n  It returns 201.\n\n| Term | Meaning |\n|---|---|\n| Bill | One expense |\n\n"
+               "- **FR-2** List the payments.\n")
+        root = project({}, prd=prd)
+        rc, out = run(root, "show", "FR-1")
+        self.assertIn("  | `amount` | number |\n", out)
+        self.assertIn("  It returns 201.", out)
+        self.assertNotIn("One expense", out)
+        self.assertEqual([line.split()[0] for line in trace(root, "init")[1].splitlines()[1:]], ["FR-1", "FR-2"])
+
     def test_lines_in_fenced_code_are_only_text_of_the_requirement_above(self):
         root = project({}, prd=FENCED_PRD)
         rc, out = trace(root, "init")

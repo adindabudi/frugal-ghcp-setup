@@ -12,6 +12,11 @@ For one turn, when a test still fails after you gave Luna the failing tests twic
 **Which editors and plans?**
 Any Copilot plan with agent mode works. VS Code and Copilot CLI load the plugins; JetBrains IDEs, Visual Studio and Xcode use the files route ([Install, step 5](install.md#5-without-plugins)). Linux, macOS and Windows all work.
 
+**Does installing a plugin add `.github/copilot-instructions.md` to my project?**
+No. The four rules come with the `frugal` plugin, like its skills and its guard, and installing a plugin writes nothing into your project. While the plugin is on, Copilot sends the rules with every request; turn the plugin off or uninstall it, and they go with it. Your own `.github/copilot-instructions.md` stays as it is, and Copilot sends both. Only the team setup ([Install, step 4](install.md#4-set-up-a-project-for-the-team)) adds a file, `.github/copilot/settings.json`, which you commit.
+
+Without plugins ([Install, step 5](install.md#5-without-plugins)), `frugal_init.py` writes the rules into `.github/copilot-instructions.md`, between `<!-- frugal-ghcp-setup:start -->` and `<!-- frugal-ghcp-setup:end -->`, and keeps the rest of the file. Run it again to update them. With `--done`, in either route, it also adds the Frugal agent's four done lines there, between their own markers. Use one route per project, or the rules come twice.
+
 **Which languages and frameworks?**
 Any. Prompts, PRDs and answers can also be in any human language. Only the template's headings, `Example:` and `Test command:` stay in English, because the scripts read them.
 
@@ -41,6 +46,25 @@ The status line at the start of the reply comes from a script (`trace.py check -
 
 **Our spec is a PDF or Word file.**
 Install `frugal-extras` and attach the file to `/prd-author`. `doc-to-md` turns it into Markdown on your machine first, with no model call.
+
+**Can I add my own details after `/prd-author`, `/adr` or the plan?**
+Yes. The scripts read only a few parts of each file. Keep those, and add what you like around them:
+
+| File | Keep | Checked by |
+| --- | --- | --- |
+| `docs/PRD.md` | Each requirement on its own line that starts with its ID. A new one takes the next free number, and no ID is used twice | `trace.py lint --strict` |
+| `docs/adr/NNNN-*.md` | The `# NNNN.` title, the `Status:`, `Date:` and `Requirements:` lines, the five `##` sections, and an `Undo cost:` for each option | `adr.py check` |
+| `docs/plan.md` | The first line (`Resume with /prd-to-release ...`), one heading per milestone, and each ID written out (`FR-1, FR-2, FR-3`, not `FR-1..FR-3`) | `trace.py plan` |
+
+In the PRD, put a requirement's details right under it: text, a list, a code block, or a table indented under its list item. A heading, or a table that starts at the left margin, ends the requirement's text, and `trace.py show` prints a requirement only up to there.
+
+In the plan, every heading starts a milestone, and every ID under it belongs to that milestone:
+- Write notes as text or a list under the milestone, not under a heading of their own.
+- Name an ID only in the milestone that delivers it, in notes too. An ID of a later milestone in an earlier one makes the stop hook ask for its test too early; `trace.py plan` lists an ID named twice.
+- Move an ID only into a milestone that has not started.
+- Keep the mark the agent puts on a finished milestone, such as `(done)` in its heading.
+
+To check a file after an edit, ask the skill that wrote it, for example: `/prd-to-release Check docs/plan.md with trace.py plan, fix only what it lists, then stop.`
 
 **Can the PRD or an ADR hold API details, such as a JSON body?**
 Yes. Put a body, a response or a command in a fenced code block (```` ```json ````, ```` ```bash ````) under the requirement: the checks read it as that requirement's text. Three things to watch:
