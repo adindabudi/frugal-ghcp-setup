@@ -32,7 +32,7 @@ The commands were tested with Copilot CLI 1.0.105. The VS Code steps follow the 
 
 Open a **new** chat and type `/`. The list shows `prd-author`, `prd-to-release`, `change`, `fix-bug` and the other skills. If it does not, run **Chat: Open Customizations**, select **Plugins**, and turn `frugal` on. In Copilot CLI, `copilot plugin list` shows what is installed.
 
-From now on, three short rules go with every request, and a guard checks each shell command the agent runs. The skills run only when you type them. Nothing in `frugal` runs a command from the repository by itself; only `frugal-gate` does (step 3).
+From now on, four short rules go with every request, and a guard checks each shell command the agent runs. The skills run only when you type them. Nothing in `frugal` runs a command from the repository by itself; only `frugal-gate` does (step 3).
 
 ## 3. Optional plugins
 

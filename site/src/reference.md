@@ -28,7 +28,7 @@ The model may call the first three by itself; you type `/correct`.
 
 | Part | When it runs | What it can reach |
 | --- | --- | --- |
-| Rules (`frugal`) | Sent with every request, about 250 tokens | Nothing; they are text |
+| Rules (`frugal`) | Sent with every request, about 320 tokens | Nothing; they are text |
 | Skills (`frugal`) | When you type them; their scripts go through Copilot's approval | Your project, as you |
 | Guard (`frugal`) | Before each shell command the agent runs | The command text, and your decision model too, if you set one |
 | Stop hook (`frugal-gate`) | When the agent stops after changing files other than Markdown, in a project with requirement IDs | Runs the project's `Test command:` and its docs' `console` examples, as you, without asking |

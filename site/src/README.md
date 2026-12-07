@@ -16,7 +16,7 @@
 Frugal Setup is a simple meta harness for GitHub Copilot. Copilot's own harness is the agent loop that VS Code and Copilot CLI run. It sends your request to the model, runs the tools the model asks for, and repeats until the model stops. Frugal Setup works inside that loop. It gives the loop the steps of each stage and decides when the work counts as done. The `frugal` plugin holds four parts:
 
 <div class="dg-grid">
-  <div class="dg-box do"><b>Three short rules</b><small>Sent with every request, about 250 tokens: stay on the chat's model, reply in your language, and ask before guessing at a bug.</small></div>
+  <div class="dg-box do"><b>Four short rules</b><small>Sent with every request, about 320 tokens: stay on the chat's model, reply in your language, ask before guessing at a bug, and comment only what the code can't say.</small></div>
   <div class="dg-box do"><b>Eight skills you type</b><small><code>/prd-author</code>, <code>/adr</code>, <code>/prd-to-release</code>, <code>/tighten-tests</code>, <code>/review-change</code>, <code>/fix-bug</code>, <code>/change</code>, <code>/release-docs</code>. No cost until you type one.</small></div>
   <div class="dg-box do"><b>Checks with no model call</b><small>Scripts decide when the work is done: every requirement has a passing test, every quoted text is in the build, and no test was lost.</small></div>
   <div class="dg-box do"><b>A shell guard</b><small>Stops catastrophic commands and makes risky ones ask first. It never approves a command for you.</small></div>
@@ -51,7 +51,7 @@ For a new project (greenfield), `/prd-author` turns an idea, a brief or a functi
 
 ### Simple and non-opinionated
 
-The `frugal` plugin adds three short rules to each request, and its eight skills cost nothing until you type one. It doesn't tell you how to work: your process, roles, language, framework, architecture and backlog tool stay as they are. A project on GitHub Spec Kit or OpenSpec keeps its workflow ([FAQ](faq.md)). Frugal Setup holds you to two things: few credits, and a passing test for every requirement. Commit one settings file and the whole team works the same way ([Install, step 4](install.md#4-set-up-a-project-for-the-team)).
+The `frugal` plugin adds four short rules to each request, and its eight skills cost nothing until you type one. It doesn't tell you how to work: your process, roles, language, framework, architecture and backlog tool stay as they are. A project on GitHub Spec Kit or OpenSpec keeps its workflow ([FAQ](faq.md)). Frugal Setup holds you to two things: few credits, and a passing test for every requirement. Commit one settings file and the whole team works the same way ([Install, step 4](install.md#4-set-up-a-project-for-the-team)).
 
 ### Waterfall or agile
 

@@ -3,6 +3,14 @@
 The plugins in `plugins/` share one version (`VERSION` in `tools/build_plugins.py`). Each entry says what changed for
 someone who installed them.
 
+## Unreleased
+
+- `frugal`: a fourth always-on rule for code comments. A comment says only what the code cannot: the requirement,
+  user story or ADR it serves and why, in a few plain words, so a later chat finds the code by the ID. The agent writes
+  nothing about the chat and nothing the code already says, keeps other comments, and fixes one its change makes
+  wrong. The rules now add about 320 tokens to each request, up from about 250. Not measured.
+- `frugal`: `/review-change` counts a comment that says something wrong as a Low finding, like a wrong doc.
+
 ## 0.1.2 - 2026-12-06
 
 - `frugal`: when the tests fail at the start of `/change` or `/fix-bug`, `change.py` names the first line that

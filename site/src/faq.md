@@ -1,7 +1,7 @@
 # FAQ
 
 **What does it cost?**
-The plugins are free and open source (MIT license). You pay Copilot credits as usual. The three rules add about 250 tokens to each request, and the skills cost nothing until you type one.
+The plugins are free and open source (MIT license). You pay Copilot credits as usual. The four rules add about 320 tokens to each request, and the skills cost nothing until you type one.
 
 **Why GPT-6 Luna?**
 Of the models tested, it cost the least for builds that passed. It passed all 227 acceptance tests of one PRD in 11 of 12 builds, at a median of 1.4 to 2.1 credits a build; Claude Sonnet 5.5 needed 25 to 46 credits for the same PRD. When a newer low-cost model arrives, `tools/frugal_models.py pick` picks it. The plugins work with any model; only the credits change.
@@ -26,6 +26,9 @@ No. Spec the next increment, build it, and add the next sprint's stories to the 
 
 **We write user stories, not FR and NFR. Does that work?**
 Yes. The checks only need each story to start with an ID, such as `US-12` or a key from your backlog like `SHOP-101`. Put the acceptance criteria under the story, and give a non-functional target its number. [User stories with your own IDs](workflow.md#user-stories-with-your-own-ids) has an example.
+
+**Should the agent delete code comments?**
+No. The fourth rule asks for few, useful ones: the requirement, user story or ADR a piece of code serves and why, in a few plain words, as in `# FR-4: skip empty rows, never reject them`. A later chat finds that code by searching for the ID. The agent writes nothing about the chat and nothing the code already says, keeps the other comments, and fixes one its change makes wrong. Not measured.
 
 **How many chats does a project take?**
 One per stage. A PRD of up to about 40 requirements builds in one chat; a bigger one gets a plan and one chat per milestone. Each later change or bug gets its own chat.

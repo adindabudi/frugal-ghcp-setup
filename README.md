@@ -9,7 +9,7 @@ Spec-driven development (SDD) for GitHub Copilot in VS Code and Copilot CLI, for
 
 - **Quality, complete software on a low-cost model.** On one product requirements document (PRD), GPT-6 Luna passed all 227 hidden acceptance tests in 11 of 12 builds, at 1.4 to 2.1 credits a build. Claude Sonnet 5.5 needed 25 to 46.
 - **Greenfield and brownfield.** `/prd-author` and `/prd-to-release` take an idea, a brief or a functional specification (FSD) to a tested build. `/change`, `/fix-bug` and `/review-change` work on code that exists. Each change starts with a test that fails without it.
-- **Simple and non-opinionated.** A meta harness that works inside Copilot's own agent loop: three short rules, eight skills you type, and checks with no model call. Your process, stack and tools stay as they are.
+- **Simple and non-opinionated.** A meta harness that works inside Copilot's own agent loop: four short rules, eight skills you type, and checks with no model call. Your process, stack and tools stay as they are.
 - **Waterfall or agile.** Spec the next increment, build it, and add the next sprint's stories to the same PRD. The tests of earlier sprints stay locked.
 
 ## Install
@@ -37,7 +37,7 @@ The [guide](https://adindabudi.github.io/frugal-ghcp-setup/) covers the install,
 
 | Plugin | What it adds |
 | --- | --- |
-| `frugal` | Three always-on rules (about 250 tokens a request), eight skills you type, and a guard that asks before risky shell commands |
+| `frugal` | Four always-on rules (about 320 tokens a request), eight skills you type, and a guard that asks before risky shell commands |
 | `frugal-extras` | `doc-to-md` (PDF or Office to Markdown), `docs-lookup` (current docs), `figma-export`, `/correct` |
 | `frugal-gate` | A stop hook that sends the agent back while a requirement has no test or a test fails. It runs the project's tests as you, so turn it on per project |
 

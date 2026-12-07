@@ -313,9 +313,9 @@ Always-on workflows and long security texts cost **1.3 to 5 times the credits**,
 </div>
 <div class="do">
 
-Do: three short rules; the product's rules go in the PRD
+Do: four short rules; the product's rules go in the PRD
 
-About 250 tokens a request, and a rule in the PRD gets a test.
+About 320 tokens a request, and a rule in the PRD gets a test.
 
 </div>
 </div>

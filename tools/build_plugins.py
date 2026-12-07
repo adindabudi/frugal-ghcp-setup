@@ -45,8 +45,8 @@ PLUGINS = [
      "hooks": [{"hook": "guard-bash", "script": "scripts/guard_bash.py"}],
      "files": {"scripts/guard_bash.py": HOOKS + "guard_bash.py", "scripts/guard_rules.py": HOOKS + "guard_rules.py",
                "scripts/decision.py": HOOKS + "decision.py"},
-     "description": "Rules, skills and a shell guard for building from a spec on a low-cost model. Three always-on rules "
-                    "(about 250 tokens per request) and the Frugal agent; skills you type, at no cost until used: "
+     "description": "Rules, skills and a shell guard for building from a spec on a low-cost model. Four always-on rules "
+                    "(about 320 tokens per request) and the Frugal agent; skills you type, at no cost until used: "
                     "/prd-author, /adr, /prd-to-release, /release-docs, /tighten-tests, /change, /fix-bug, "
                     "/review-change; and a hook that asks before risky shell commands. It runs no command a "
                     "repository wrote on its own. Guide: https://adindabudi.github.io/frugal-ghcp-setup/"},
