@@ -30,7 +30,10 @@ no tokens beyond its short output.
                       when the run changed or created a file git does not ignore. --json prints the result as one JSON
                       object instead, with every item and the same exit code: each requirement with the file and line
                       that define it, its status, the test lines that name it and its waiver, then each finding and
-                      whether it blocks (the requirement-trace report 0.1.0)
+                      whether it blocks (the requirement-trace report 0.1.0). It also lists, without failing, the IDs
+                      in the build's code (not docs, tests or JSON) that are out of date: a requirement ID the PRD
+                      does not have (not with Spec Kit or OpenSpec), and an ADR that docs/adr/ does not have or marks
+                      superseded, rejected or deprecated
     trace.py accept ID "reason"
                       record that the spec text `check` found missing for ID is not meant to appear in the build (the
                       spec's own example, another name for the same thing); listed in `report` for the user to audit
@@ -807,6 +810,18 @@ MAP_LINE = re.compile(r"^\s*[-*+]\s+[\"“]([^\"”]+)[\"”](?:\s*\.\.\s*[\"“
 MAP_DECISION = re.compile(r"^(out of scope|waiver|waived|deferred|not a requirement)\b\s*[:,-]?\s*(.*)$", re.I)
 MAP_ADR = re.compile(r"\bADR[- ]?\d+|docs/adr/", re.I)
 SOURCE_BUDGET, BROAD = 5200, 3
+# The comment rule of copilot-instructions.md points code to the spec by ID (`# FR-4: skip empty rows`), so a later
+# chat finds it. An ID the PRD dropped, or an ADR that was replaced, sends that chat to the wrong place. Only the PRD's
+# own spelling with a requirement prefix counts (FR-4, NFR-2, FSD-LGN-1): fr_4 is often a name in the code, and a
+# backlog key such as SHOP-245 names bug tickets too.
+ADR_DIR = "docs/adr"
+ADR_FILE = re.compile(r"^(\d{4})-.+\.md$")
+ADR_STATUS = re.compile(r"^\s*[*_]*status[*_]*\s*:\s*(.*?)\s*$", re.I)
+CODE_ADR = re.compile(r"(?<![\w-])ADR[- ]?0*(\d{1,4})(?!\w)|(?<![\w.-])docs/adr/(\d{4})-")
+# JSON holds no comment, only data, such as FR-74, the ISO 3166-2 code of a French department
+CODE_ID_EXT = BUILD_EXT - {".json"}
+CODE_ID_HELP = ("Point each to the requirement or ADR the code serves now (`trace.py show <ID>` prints a requirement), "
+                "or remove it.")
 
 
 def squash(text):
@@ -819,20 +834,31 @@ def squash(text):
     return re.sub(r"\s+", " ", text)
 
 
+def not_the_build(root):
+    """The directories a line `Not the build: dir/, other/` in docs/trace.md leaves out of the build."""
+    return [p.strip().strip("`").rstrip("/") for line in trace_text(root).splitlines()
+            for p in (NOT_BUILD_LINE.match(line).group(1).split(",") if NOT_BUILD_LINE.match(line) else [])]
+
+
+def build_folder(rel, left_out):
+    """Whether a directory (its path parts under the root) holds the build: not docs, output, hidden or design
+    folders, nor one that not_the_build leaves out."""
+    here = "/".join(rel)
+    return not any(p in BUILD_SKIP or p.startswith(".") or NOT_BUILD_DIR.search(p) for p in rel) and not any(
+        here == d or here.startswith(d + "/") for d in left_out if d)
+
+
 class Build:
     """The text of the project's own files (not docs, design generators or build output), the text of its tests, and the
     names of all its files. A line `Not the build: dir/, other/` in docs/trace.md adds directories to leave out."""
 
     def __init__(self, root):
         self.root, self.files, self.names, chunks, tests, total = root, 0, set(), [], [], 0
-        left_out = [p.strip().strip("`").rstrip("/") for line in trace_text(root).splitlines()
-                    for p in (NOT_BUILD_LINE.match(line).group(1).split(",") if NOT_BUILD_LINE.match(line) else [])]
+        left_out = not_the_build(root)
         for dirpath, dirnames, filenames in os.walk(root):
             dirnames[:] = [d for d in dirnames if d not in NAME_SKIP]
             rel = pathlib.Path(dirpath).relative_to(root).parts
-            here = "/".join(rel)
-            code = not any(p in BUILD_SKIP or p.startswith(".") or NOT_BUILD_DIR.search(p) for p in rel) and not any(
-                here == d or here.startswith(d + "/") for d in left_out if d)
+            code = build_folder(rel, left_out)
             for name in filenames:
                 self.names.add(name)
                 path = pathlib.Path(dirpath) / name
@@ -856,6 +882,105 @@ class Build:
 
     def has_file(self, value):
         return (self.root / value).exists() or pathlib.PurePosixPath(value).name in self.names
+
+
+def code_id_regex(prefixes):
+    """A requirement ID as the PRD writes it (FR-4, FSD-LGN-1) for its requirement prefixes: the known ones and the
+    two-part ones, not a backlog key such as SHOP; None when the PRD has none of those."""
+    keep = [p for p in prefixes if p.split("-")[0] in KNOWN.split("|") or "-" in p]
+    if not keep:
+        return None
+    alternatives = "|".join(re.escape(p) for p in sorted(keep, key=len, reverse=True))
+    return re.compile(r"(?<![\w-])(%s)-%s(?![\w-])" % (alternatives, NUMBER))
+
+
+def adr_states(root):
+    """{number: why code should not point to that ADR, or "" when it may} of docs/adr/; None without ADRs named as
+    adr.py names them (NNNN-title.md)."""
+    folder = root / ADR_DIR
+    if not folder.is_dir():
+        return None
+    out = {}
+    for path in sorted(folder.iterdir()):
+        name = ADR_FILE.match(path.name)
+        if not name or not path.is_file():
+            continue
+        status = ""
+        try:
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            lines = []
+        for line in lines:
+            if line.startswith("## "):
+                break
+            field = ADR_STATUS.match(line)
+            if field:
+                status = field.group(1).strip("*_`. ").lower()
+                break
+        later = re.match(r"superseded\b\D*(\d{1,4})?", status)
+        out[int(name.group(1))] = ("superseded by %04d" % int(later.group(1)) if later and later.group(1)
+                                   else "superseded" if later
+                                   else status.split()[0] if re.match(r"(rejected|deprecated)\b", status) else "")
+    return out or None
+
+
+def code_files(root):
+    """(path, text) of each file of the build that is not a test or JSON, as Build reads them (`check` already lists
+    the IDs in tests that the PRD does not have); a Rust file up to its #[cfg(test)] module."""
+    left_out, total = not_the_build(root), 0
+    for dirpath, dirnames, filenames in os.walk(root):
+        rel = pathlib.Path(dirpath).relative_to(root).parts
+        dirnames[:] = sorted(d for d in dirnames if d not in NAME_SKIP and d not in TEST_DIRS
+                             and build_folder(rel + (d,), left_out))
+        for name in sorted(filenames):
+            path = pathlib.Path(dirpath) / name
+            if total > BUILD_MAX_TOTAL or path.suffix.lower() not in CODE_ID_EXT or TEST_NAME.match(name):
+                continue
+            try:
+                if path.stat().st_size > BUILD_MAX_FILE:
+                    continue
+                text = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if path.suffix == ".rs":
+                text = text.split("#[cfg(test)]", 1)[0]
+            total += len(text)
+            yield "/".join(rel + (name,)), text
+
+
+def out_of_date_ids(root, spec):
+    """[(file, [lines], ID, why)] of the build's code: requirement IDs the PRD does not have, and ADRs that docs/adr/
+    does not have or marks superseded, rejected or deprecated. OpenSpec names requirements by name, and each Spec Kit
+    feature numbers its own from FR-001 again, so with those only the ADRs are checked."""
+    ids = code_id_regex(spec.prefixes) if spec_kind(spec) == "prd" else None
+    adrs = adr_states(root)
+    if ids is None and adrs is None:
+        return []
+    # FR-3.2 belongs to a PRD that has FR-3, and FR-3 groups the FR-3.1 and FR-3.2 it has (but FR-3.3 is not in it)
+    groups = {p for rid in spec.known for p in with_parents(rid)[1:]}
+    found = collections.OrderedDict()
+    for rel, text in code_files(root):
+        hits = []
+        for m in ids.finditer(text) if ids else ():
+            rid = canon(m.group(1), m.group(2))
+            if rid not in groups and not any(p in spec.known for p in with_parents(rid)):
+                hits.append((m.start(), rid, "not in the PRD"))
+        for m in CODE_ADR.finditer(text) if adrs is not None else ():
+            number = int(m.group(1) or m.group(2))
+            why = adrs.get(number, "not in %s/" % ADR_DIR)
+            if why:
+                hits.append((m.start(), "ADR %04d" % number, why))
+        for at, label, why in sorted(hits):
+            found.setdefault((rel, label, why), []).append(text.count("\n", 0, at) + 1)
+    return [(rel, sorted(set(lines)), label, why) for (rel, label, why), lines in found.items()]
+
+
+def describe_dated(dated, size):
+    """`src/cart.py:12 FR-12 (not in the PRD)` for each out_of_date_ids entry, cut at `size` characters."""
+    entries = [("%s %s" % (rel, label), "%s:%s%s %s (%s)" % (rel, ",".join(map(str, lines[:3])),
+                                                             ",..." if len(lines) > 3 else "", label, why))
+               for rel, lines, label, why in dated]
+    return joined(entries, size, lambda rest: "%d more (`trace.py check --all` lists them)" % len(rest))
 
 
 def value_kind(value):
@@ -2251,6 +2376,10 @@ def cmd_check(a, root):
                           describe_gaps(open_text, budget(a, GAPS_BUDGET))))
         print(TEXT_GAP_HELP)
         failed = failed or build_text_mode() == "block"
+    dated = out_of_date_ids(root, spec)
+    if dated:
+        print("review, IDs in the code that are out of date: " + describe_dated(dated, budget(a, REVIEW_BUDGET)))
+        print(CODE_ID_HELP)
     sha, losses = locked_test_losses(root)
     if losses:
         print("LOCKED TESTS LOST LINES since %s: %s" % (sha[:12], ", ".join(losses)))
@@ -2291,12 +2420,17 @@ def finding(kind, blocking, **members):
     return dict([("kind", kind), ("blocking", bool(blocking))] + [(k, v) for k, v in members.items() if v is not None])
 
 
-def report_spec(spec):
+def spec_kind(spec):
+    """openspec, spec-kit (a feature's specs/<feature>/spec.md) or prd."""
+    if spec.openspec:
+        return "openspec"
     files = [shown(path, spec.root) for path in spec.files]
-    kind = "openspec" if spec.openspec else "prd"
-    if not spec.openspec and any(re.fullmatch(r"specs/[^/]+/spec\.md", f) for f in files):
-        kind = "spec-kit"
-    return {"kind": kind, "files": files, "match": "name" if spec.openspec and spec.match != "id" else "id",
+    return "spec-kit" if any(re.fullmatch(r"specs/[^/]+/spec\.md", f) for f in files) else "prd"
+
+
+def report_spec(spec):
+    return {"kind": spec_kind(spec), "files": [shown(path, spec.root) for path in spec.files],
+            "match": "name" if spec.openspec and spec.match != "id" else "id",
             "notes": list((spec.openspec or {}).get("notes", []))}
 
 
@@ -2382,6 +2516,11 @@ def check_findings(a, root, analysis):
     if open_text:
         findings.append(finding("spec-text-not-in-build", build_text_mode() == "block", requirements=list(open_text),
                                 items=text_items(open_text), hint=TEXT_GAP_HELP))
+    dated = out_of_date_ids(root, spec)
+    if dated:
+        findings.append(finding("code-id-out-of-date", False, items=[
+            {"file": rel, "lines": lines, "id": label, "reason": why} for rel, lines, label, why in dated],
+            hint=CODE_ID_HELP))
     sha, losses = locked_test_losses(root)
     if losses:
         findings.append(finding("locked-tests-lost-lines", True, lock=sha, items=[
@@ -2537,6 +2676,10 @@ def gate_problems(root, prd, ref=None):
         problems.append("While you are at it: " + text_note)
     if problems and stale_note and not stale_block():
         problems.append("While you are at it: " + stale_note)
+    dated = out_of_date_ids(root, spec) if problems else None
+    if dated:
+        problems.append("While you are at it: these IDs in the code are out of date: %s. %s" % (
+            describe_dated(dated, REVIEW_BUDGET), CODE_ID_HELP))
     return problems
 
 

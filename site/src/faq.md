@@ -28,7 +28,7 @@ No. Spec the next increment, build it, and add the next sprint's stories to the 
 Yes. The checks only need each story to start with an ID, such as `US-12` or a key from your backlog like `SHOP-101`. Put the acceptance criteria under the story, and give a non-functional target its number. [User stories with your own IDs](workflow.md#user-stories-with-your-own-ids) has an example.
 
 **Should the agent delete code comments?**
-No. The fourth rule asks for few, useful ones: the requirement, user story or ADR a piece of code serves and why, in a few plain words, as in `# FR-4: skip empty rows, never reject them`. A later chat finds that code by searching for the ID. The agent writes nothing about the chat and nothing the code already says, keeps the other comments, and fixes one its change makes wrong. Not measured.
+No. The fourth rule asks for few, useful ones: the requirement, user story or ADR a piece of code serves and why, in a few plain words, as in `# FR-4: skip empty rows, never reject them`. A later chat finds that code by searching for the ID. The agent writes nothing about the chat and nothing the code already says, keeps the other comments, and fixes one its change makes wrong. `trace.py check` lists an ID in the code that the PRD no longer has or an ADR that was replaced, and `change.py check` fails when a change leaves one behind. Not measured.
 
 **How many chats does a project take?**
 One per stage. A PRD of up to about 40 requirements builds in one chat; a bigger one gets a plan and one chat per milestone. Each later change or bug gets its own chat.

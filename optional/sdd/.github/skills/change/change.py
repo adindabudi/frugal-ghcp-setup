@@ -19,6 +19,8 @@ check fails while                                                      unless a 
     they do not check the change (they run there in a temporary git worktree);
   - an added line holds what looks like a private key or a token;      not a secret <file>: <why>
   - trace.py check names a problem it did not name at the start (a requirement without a test);
+  - the code names a requirement ID the PRD does not have, or an ADR    not an ID <file>: <why>
+    that is gone or replaced, that it did not name at the start;
   - the test command changes or creates a file git does not ignore, other than those it changed at the start.
 
 With --base REF (a branch or a commit; its merge base with HEAD is used) check and facts need no start, as when
@@ -129,7 +131,7 @@ RISK = [(tag, re.compile(rx, re.I)) for tag, rx in [
     ("network", r"https?://|requests\.|fetch\(|urllib|socket|axios|http\.client"),
 ]]
 NOTE_FORMS = ("removed <name>: <why>", "skipped <file or name>: <why>", "no test: <why>", "no failing test: <why>",
-              "not a secret <file>: <why>")
+              "not a secret <file>: <why>", "not an ID <file>: <why>")
 # the message of trace.py check --run, which fails on the same thing
 TESTS_CHANGED = ("TESTS CHANGED FILES: the test command changed or created files that git does not ignore: %s. A test "
                  "run must leave the worktree as it found it, or every later chat starts from changes nobody made: "
@@ -460,8 +462,9 @@ def trace_command(root):
 
 
 def trace_check(root):
-    """trace.py check --all when the PRD has requirement IDs: {exit, missing, kinds, items, text}, where items maps
-    each kind of problem to the items it lists; None without trace.py or IDs."""
+    """trace.py check --all when the PRD has requirement IDs: {exit, missing, kinds, items, dated, text}, where items
+    maps each kind of problem to the items it lists, and dated each out-of-date ID in the code ("file<TAB>ID") to the
+    item trace.py printed for it; None without trace.py or IDs."""
     if not TRACE.exists():
         return None
     try:
@@ -472,11 +475,19 @@ def trace_check(root):
         return None
     if p.returncode not in (0, 1):
         return None
-    text, missing, items = (p.stdout + p.stderr).strip(), set(), {}
+    text, missing, items, dated = (p.stdout + p.stderr).strip(), set(), {}, {}
     for line in text.splitlines():
         m = re.match(r"^NO TEST names: (.*)$", line)
         if m:
             missing.update(x.strip() for x in m.group(1).split(",") if x.strip())
+            continue
+        m = re.match(r"^review, IDs in the code that are out of date: (.*)$", line)
+        if m:
+            for item in m.group(1).split("; "):
+                # keyed without the line numbers: a line added above the ID does not make it new
+                key = re.match(r"^(.+?):[\d,.]+ (ADR \d{4}|\S+) \(", item)
+                if key:
+                    dated["%s\t%s" % key.groups()] = item
             continue
         k = re.match(r"^([A-Z]{2,}(?: [A-Z]{2,})+)", line)
         if k:
@@ -484,7 +495,7 @@ def trace_check(root):
             # an item that changes (a test file that lost more lines) reads as a new item
             items.setdefault(k.group(1), set()).update(x.strip() for x in re.split(r"; |, ", listed) if x.strip())
     return {"exit": p.returncode, "missing": sorted(missing), "kinds": sorted(items),
-            "items": {kind: sorted(values) for kind, values in items.items()}, "text": text}
+            "items": {kind: sorted(values) for kind, values in items.items()}, "dated": dated, "text": text}
 
 
 def tried_lines(root):
@@ -593,6 +604,10 @@ def note_allows(state, kind, value=""):
             m = re.match(r"(?i)^not a secret\s+(.+?)(?::\d+)?\s*:", text)
             if m and m.group(1).strip() == value:
                 return True
+        elif kind == "not an id":
+            m = re.match(r"(?i)^not an id\s+(.+?)(?::\d+)?\s*:", text)
+            if m and m.group(1).strip() == value:
+                return True
         elif re.match(r"(?i)^%s\s*:" % re.escape(kind), text):
             return True
     return False
@@ -622,7 +637,8 @@ def cmd_start(a, root):
     names, trace = inventory_now(root), trace_check(root)
     state = {"request": a.request, "base": head, "started": datetime.datetime.now().isoformat(timespec="seconds"),
              "dirty": changed, "command": command, "passed": passed, "first_error": "" if passed else first_error(output),
-             "tests": dict(names), "trace": trace and {k: trace[k] for k in ("exit", "missing", "kinds", "items")},
+             "tests": dict(names),
+             "trace": trace and {k: trace[k] for k in ("exit", "missing", "kinds", "items", "dated")},
              "touched": touched, "notes": []}
     save_state(root, state)
     if old and closed:
@@ -766,11 +782,21 @@ def trace_against_start(root, state, problem):
     if state is None:
         print("PRD: trace.py check %s (no start to compare with, so not counted)" % (
             "passes" if now["exit"] == 0 else "fails"))
+        if now["dated"]:
+            print("PRD: IDs in the code that are out of date (not counted): " + "; ".join(now["dated"].values())[:600])
         return
+    start = state.get("trace") or {}
+    # a start recorded before change.py read these has nothing to compare with
+    new_ids = [(key.split("\t")[0], item) for key, item in now["dated"].items()
+               if "dated" in start and key not in start["dated"]
+               and not note_allows(state, "not an id", key.split("\t")[0])]
+    if new_ids:
+        problem("IDS OUT OF DATE", "IDS OUT OF DATE in the code, new since the start: %s. Point each to the requirement "
+                "or ADR the code serves now, or remove it (if one is not an ID: change.py note \"not an ID %s: <why>\")"
+                % ("; ".join(item for _, item in new_ids)[:600], new_ids[0][0]))
     if now["exit"] == 0:
         print("PRD: trace.py check passes")
         return
-    start = state.get("trace") or {}
     new_missing = sorted(set(now["missing"]) - set(start.get("missing", [])))
     if new_missing:
         # an OpenSpec requirement is named by its name, only in a test's name or title (trace.py naming_lines), unless

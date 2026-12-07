@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import os
 import pathlib
 import shutil
@@ -315,6 +316,69 @@ class ChangeGateTest(unittest.TestCase):
         write(root, {"calc.py": read(root, "calc.py") + "\n\nLABEL = \"Product of both numbers\"\n"})
         rc, out = run(root, "check")
         self.assertEqual(rc, 0, out)
+
+    def id_repo(self):
+        """FR-1 tested, ADR 0001 accepted, and an ID in calc.py that is out of date from the start."""
+        return self.repo({"calc.py": "# FR-9: a requirement the PRD dropped\n" + CALC,
+                          "README.md": "# Calc\n\n%s\n" % TEST_CMD,
+                          "docs/PRD.md": "# PRD\n\n- FR-1 Add two numbers. Example: add 1 2 -> 3\n",
+                          "docs/adr/0001-plain-python.md": "# 0001. Plain Python\n\nStatus: accepted\n",
+                          "tests/test_calc.py": TESTS.replace("def test_add(", "def test_fr_1_add(")})
+
+    def test_an_id_the_change_leaves_out_of_date_fails_until_the_code_points_to_the_spec(self):
+        root = self.id_repo()
+        rc, out = run(root, "start", "multiply")
+        self.assertEqual(rc, 0, out)
+        write(root, {"calc.py": read(root, "calc.py") + "\n\n# FR-2: multiply, as ADR-0001 says\ndef mul(a, b):\n"
+                                                          "    return a * b\n",
+                     "tests/test_calc.py": read(root, "tests/test_calc.py") + (
+                         "\n\nclass Mul(unittest.TestCase):\n    def test_fr_2_mul(self):\n        from calc import mul\n"
+                         "        self.assertEqual(mul(2, 3), 6)\n")})
+        rc, out = run(root, "check")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("IDS OUT OF DATE in the code, new since the start: calc.py:6 FR-2 (not in the PRD). Point each",
+                      out)
+        self.assertNotIn("FR-9", out.split("IDS OUT OF DATE")[1])
+        self.assertIn("change check: 1 problem: IDS OUT OF DATE.", out)
+        write(root, {"docs/PRD.md": read(root, "docs/PRD.md") + "- FR-2 Multiply two numbers. Example: mul 2 3 -> 6\n"})
+        rc, out = run(root, "check")
+        self.assertEqual(rc, 0, out)
+        # the change replaces the decision the new code points to
+        write(root, {"docs/adr/0001-plain-python.md": read(root, "docs/adr/0001-plain-python.md").replace(
+            "accepted", "superseded by 0002")})
+        rc, out = run(root, "check")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("new since the start: calc.py:6 ADR 0001 (superseded by 0002)", out)
+        rc, out = run(root, "check", "--base", "main")
+        self.assertIn("PRD: IDs in the code that are out of date (not counted): calc.py:1 FR-9 (not in the PRD); "
+                      "calc.py:6 ADR 0001 (superseded by 0002)", out)
+
+    def test_a_match_that_is_not_an_id_passes_with_a_note(self):
+        root = self.id_repo()
+        run(root, "start", "name the printer")
+        write(root, {"calc.py": read(root, "calc.py") + "\nPRINTER = \"FR-450\"\n"})
+        run(root, "note", "no test: a constant nothing reads yet")
+        rc, out = run(root, "check")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("calc.py:5 FR-450 (not in the PRD)", out)
+        self.assertIn("change.py note \"not an ID calc.py: <why>\"", out)
+        run(root, "note", "not an ID calc.py: FR-450 is the printer's model")
+        rc, out = run(root, "check")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("note: not an ID calc.py: FR-450 is the printer's model", out)
+
+    def test_a_start_recorded_before_ids_were_read_does_not_count_them(self):
+        root = self.id_repo()
+        run(root, "start", "name the printer")
+        path = change.state_path(root)
+        state = json.loads(path.read_text(encoding="utf-8"))
+        del state["trace"]["dated"]
+        path.write_text(json.dumps(state), encoding="utf-8")
+        write(root, {"calc.py": read(root, "calc.py") + "\nPRINTER = \"FR-450\"\n"})
+        run(root, "note", "no test: a constant nothing reads yet")
+        rc, out = run(root, "check")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("FR-450", out)
 
     def test_text_the_console_cannot_encode_does_not_crash(self):
         root = self.repo()

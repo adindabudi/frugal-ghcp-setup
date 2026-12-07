@@ -10,6 +10,14 @@ someone who installed them.
   nothing about the chat and nothing the code already says, keeps other comments, and fixes one its change makes
   wrong. The rules now add about 320 tokens to each request, up from about 250. Not measured.
 - `frugal`: `/review-change` counts a comment that says something wrong as a Low finding, like a wrong doc.
+- `frugal` and `frugal-gate`: `trace.py check` also lists, without failing, the IDs in the code that are out of
+  date: a requirement ID the PRD does not have, and an ADR that `docs/adr/` does not have or marks superseded,
+  rejected or deprecated. It reads a requirement ID only as the PRD writes it with a requirement prefix, such as
+  `FR-4` or `FSD-LGN-1`: a backlog key such as `SHOP-101` also names tickets, and with Spec Kit or OpenSpec only the
+  ADRs are checked. The trace gate adds the list when it holds a chat back for another problem.
+- `frugal`: `change.py check` fails when the change leaves such an ID that was not there at the start. When a match
+  is not an ID, such as a model number, `change.py note "not an ID <file>: <why>"` lets it through. A change started
+  with an older `change.py` is not held to it.
 
 ## 0.1.2 - 2026-12-06
 

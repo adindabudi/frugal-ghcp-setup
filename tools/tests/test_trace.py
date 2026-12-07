@@ -1675,5 +1675,99 @@ class UserStoryTest(unittest.TestCase):
             self.assertIn("covered 3/3", out, word)
 
 
+CODE_IDS = ("# FR-1: skip empty rows\n"
+            "# FR-7: a requirement the PRD dropped\n"
+            "# ADR-0001: store data in SQLite\n"
+            "# ADR 2 keeps the API on REST\n"
+            "# docs/adr/0004-graphql.md was rejected\n"
+            "# ADR-0009 sets the limits\n"
+            "TICKETS = \"FR7, fr_9 and SHOP-245\"\n"
+            "LIMIT = 3  # FR-7 again, and FR-3.2, a case of FR-3\n")
+ADRS = {"docs/adr/0001-use-sqlite.md": "# 0001. Use SQLite\n\nStatus: superseded by 0003\n\n## Context\n\nStatus: accepted\n",
+        "docs/adr/0002-rest.md": "# 0002. REST\n\n**Status:** Accepted\n",
+        "docs/adr/0003-postgres.md": "# 0003. Postgres\n\nStatus: accepted\n",
+        "docs/adr/0004-graphql.md": "# 0004. GraphQL\n\nStatus: rejected\n"}
+DATED = ("src/app.py:2,8 FR-7 (not in the PRD); src/app.py:3 ADR 0001 (superseded by 0003); src/app.py:5 ADR 0004 "
+         "(rejected); src/app.py:6 ADR 0009 (not in docs/adr/)")
+
+
+def code_id_project(**more):
+    """Tests name every requirement; the code names IDs that are out of date, and docs, tests, a design generator, a
+    folder that is not the build and JSON data name FR-8 or FR-74, which the PRD does not have either."""
+    files = dict(ADRS, **{"src/app.py": CODE_IDS, "tests/test_a.py": "# FR-1 FR-2 FR-3 NFR-1\n",
+                          "src/cart_test.py": "# FR-8\n", "design/gen.py": "# FR-8\n", "tools/seed.py": "# FR-8\n",
+                          "docs/notes.py": "# FR-8\n", "docs/trace.md": "Not the build: tools/\n",
+                          "src/regions.json": "[{\"code\": \"FR-74\", \"name\": \"Haute-Savoie\"}]\n"})
+    files.update(more)
+    return project(files)
+
+
+class CodeIdTest(unittest.TestCase):
+    def test_check_lists_ids_in_the_code_that_the_prd_or_docs_adr_no_longer_has_without_failing(self):
+        rc, out = trace(code_id_project(), "check")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("review, IDs in the code that are out of date: %s\n" % DATED, out)
+        self.assertIn("Point each to the requirement or ADR the code serves now", out)
+        self.assertIn("IDs in tests but not in the PRD: FR-8\n", out)
+
+    def test_the_json_report_lists_them_in_a_finding_that_does_not_block(self):
+        rc, out = run(code_id_project(), "check", "--json")
+        self.assertEqual(rc, 0, out)
+        found = [f for f in json.loads(out)["findings"] if f["kind"] == "code-id-out-of-date"]
+        self.assertEqual(len(found), 1, out)
+        self.assertFalse(found[0]["blocking"])
+        self.assertEqual(found[0]["items"], [
+            {"file": "src/app.py", "lines": [2, 8], "id": "FR-7", "reason": "not in the PRD"},
+            {"file": "src/app.py", "lines": [3], "id": "ADR 0001", "reason": "superseded by 0003"},
+            {"file": "src/app.py", "lines": [5], "id": "ADR 0004", "reason": "rejected"},
+            {"file": "src/app.py", "lines": [6], "id": "ADR 0009", "reason": "not in docs/adr/"}])
+
+    def test_a_two_part_prefix_is_checked_and_a_backlog_key_is_not(self):
+        prd = ("# PRD\n- SHOP-101: As a buyer, I want a cart.\n- SHOP-102: As a buyer, I want to pay.\n"
+               "- SHOP-103: As a buyer, I want a receipt.\n- FSD-LGN-1 Sign in.\n- FSD-LGN-2 Sign out.\n"
+               "- FSD-LGN-3 Reset the password.\n")
+        root = project({"src/app.py": "# SHOP-245: a bug ticket\n# FSD-LGN-9: gone\n# FSD-LGN-2: sign out\n",
+                        "tests/test_a.py": "# SHOP-101 SHOP-102 SHOP-103 FSD-LGN-1 FSD-LGN-2 FSD-LGN-3\n"}, prd=prd)
+        rc, out = trace(root, "check")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("review, IDs in the code that are out of date: src/app.py:2 FSD-LGN-9 (not in the PRD)\n", out)
+
+    def test_dotted_ids_a_rust_test_module_and_adrs_named_otherwise(self):
+        prd = "# PRD\n- FR-1 One\n- FR-3.1 Card\n- FR-3.2 Cash\n"
+        root = project({"src/lib.rs": "// FR-3: payments, FR-1.2 a case of FR-1, ADR-0002, FR-3.3 and FR-4 gone\n"
+                                      "#[cfg(test)]\nmod tests { // FR-9\n}\n",
+                        "tests/t.py": "# FR-1 FR-3.1 FR-3.2\n", "docs/adr/decisions.md": "# Decisions\n"}, prd=prd)
+        rc, out = trace(root, "check")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("review, IDs in the code that are out of date: src/lib.rs:1 FR-3.3 (not in the PRD); src/lib.rs:1 "
+                      "FR-4 (not in the PRD)\n", out)
+
+    def test_with_openspec_only_the_adrs_are_checked(self):
+        root = openspec_project({"src/auth.py": "# FR-7, ADR-0001 and ADR-0002: tokens\n", "tests/test_auth.py": OS_TESTS,
+                                 "docs/adr/0001-tokens.md": "# 0001. Tokens\n\nStatus: accepted\n"})
+        rc, out = run(root, "check")
+        self.assertIn("review, IDs in the code that are out of date: src/auth.py:1 ADR 0002 (not in docs/adr/)\n", out)
+
+    def test_with_spec_kit_only_the_adrs_are_checked(self):
+        # each feature numbers its requirements from FR-001 again: FR-005 of an older feature is not out of date
+        root = project({"src/app.py": "# FR-005 and ADR-0002: the old export\n", "tests/test_a.py": "# FR-001 FR-002\n",
+                        "specs/002-login/spec.md": "# Login\n- FR-001 Sign in.\n- FR-002 Sign out.\n",
+                        "docs/adr/0001-export.md": "# 0001. Export\n\nStatus: accepted\n"})
+        (root / "docs" / "PRD.md").unlink()
+        rc, out = trace(root, "check")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("review, IDs in the code that are out of date: src/app.py:1 ADR 0002 (not in docs/adr/)\n", out)
+
+    def test_the_stop_hook_names_them_only_next_to_another_problem(self):
+        root = code_id_project(**{"tests/test_a.py": "# FR-1 FR-2 NFR-1\n", "README.md": PASS})
+        rc, out = trace(root, "gate", json.dumps({"cwd": str(root), "sessionId": uuid.uuid4().hex}))
+        reason = json.loads(out)["reason"]
+        self.assertIn("Requirements without a test that names them: FR-3.", reason)
+        self.assertIn("While you are at it: these IDs in the code are out of date: " + DATED, reason)
+        (root / "tests" / "test_a.py").write_text("# FR-1 FR-2 FR-3 NFR-1\n")
+        rc, out = trace(root, "gate", json.dumps({"cwd": str(root), "sessionId": uuid.uuid4().hex}))
+        self.assertEqual(out, "")
+
+
 if __name__ == "__main__":
     unittest.main()
