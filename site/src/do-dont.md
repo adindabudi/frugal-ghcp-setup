@@ -1,6 +1,6 @@
 # Do's and don'ts
 
-<p class="lede">Each habit that costs credits, next to the one to use instead.</p>
+<p class="lede">Each habit that costs credits or breaks a check, next to the one to use instead.</p>
 
 ## The model and the chat
 
@@ -193,6 +193,209 @@ With `frugal-extras` installed, a 21-page FSD became Markdown on the machine in 
 </div>
 </div>
 
+## Editing the spec, ADRs and plan yourself
+
+You can add any detail after `/prd-author`, `/adr` or the plan. These edits break a check or the workflow.
+
+<div class="vs">
+<div class="dont">
+
+Don't: give a requirement's ID to something else
+
+```text
+FR-3 Export to PDF.   (FR-3 used to be "Export to CSV")
+```
+
+The old tests still name FR-3, so `trace.py check` counts them for the new requirement, and the comments and ADRs that name FR-3 now point to the wrong one.
+
+</div>
+<div class="do">
+
+Do: the next free number, and leave a dropped ID unused
+
+```text
+FR-14 Export to PDF.
+```
+
+`check` lists FR-14 until a test names it, and the code that still names an ID the PRD dropped.
+
+</div>
+</div>
+
+<div class="vs">
+<div class="dont">
+
+Don't: translate the words the scripts read
+
+```text
+- **FR-1** Simpan nama tamu. Contoh: input "Budi Santoso Wijaya" -> tersimpan.
+Perintah test: `npm test`
+```
+
+`check` fails twice: the code must now contain the sample name (`SPEC TEXT NOT IN THE BUILD`), and there is no test command (`NO TEST COMMAND`).
+
+</div>
+<div class="do">
+
+Do: keep `Example:` and `Test command:` in English
+
+```text
+- **FR-1** Simpan nama tamu. Example: input "Budi Santoso Wijaya" -> tersimpan.
+Test command: `npm test`
+```
+
+The rest of the PRD can be in any language.
+
+</div>
+</div>
+
+<div class="vs">
+<div class="dont">
+
+Don't: put a requirement's details under a heading of their own
+
+```markdown
+- **FR-1** Create a payment.
+
+### Request fields
+
+| Field | Type |
+```
+
+A heading ends the requirement, and so does a table at the left margin: `trace.py show FR-1`, which the agent reads, stops before the fields.
+
+</div>
+<div class="do">
+
+Do: details right under it, indented into its list item
+
+```markdown
+- **FR-1** Create a payment. Fields:
+
+  | Field | Type |
+  | --- | --- |
+  | `amount` | number, more than 0 |
+```
+
+Text, a list, a code block and an indented table all belong to the requirement.
+
+</div>
+</div>
+
+<div class="vs">
+<div class="dont">
+
+Don't: start each row of a table with a code
+
+```markdown
+| ERR-001 | 400 | Amount must be positive |
+| ERR-002 | 404 | Payment not found |
+| ERR-003 | 409 | Duplicate key |
+```
+
+Three rows that start with the same prefix make a new kind of ID: `check` fails with `NO TEST names: ERR-1, ERR-2, ERR-3`.
+
+</div>
+<div class="do">
+
+Do: start the row with something else
+
+```markdown
+| 400 | ERR-001 | Amount must be positive |
+```
+
+Only the first cell of a row can start a requirement.
+
+</div>
+</div>
+
+<div class="vs">
+<div class="dont">
+
+Don't: write a JSON body in a sentence
+
+```text
+FR-1 Create a payment. Body: {"amount": 50000, "description": "Lunch with the team"}
+```
+
+A quoted text of three words or more counts as text the app shows: `check` fails with `SPEC TEXT NOT IN THE BUILD: FR-1 "Lunch with the team"`.
+
+</div>
+<div class="do">
+
+Do: a code block, or backticks
+
+````markdown
+```json
+{"amount": 50000, "description": "Lunch with the team"}
+```
+````
+
+The checks read a code block as text of the requirement above it, and do not look for its sample values in the code.
+
+</div>
+</div>
+
+<div class="vs">
+<div class="dont">
+
+Don't: name a later milestone's ID in an earlier one
+
+```markdown
+## Milestone 1: Sign in
+- FR-1, FR-2. The session also feeds FR-9's audit log.
+
+## Milestone 3: Audit
+- FR-9
+```
+
+The stop hook then holds milestone 1 to a test of FR-9 as well.
+
+</div>
+<div class="do">
+
+Do: each ID only in the milestone that delivers it, written out
+
+```markdown
+## Milestone 1: Sign in
+- FR-1, FR-2. The session also feeds the audit log (milestone 3).
+```
+
+`trace.py plan` lists an ID named twice and one that no milestone names. It does not expand a range such as `FR-1..FR-9`.
+
+</div>
+</div>
+
+<div class="vs">
+<div class="dont">
+
+Don't: a `console` block for a command the reader runs
+
+````markdown
+```console
+$ curl -s http://localhost:8080/health
+ok
+```
+````
+
+`docs_check.py` runs every `console` block in the README and `docs/`, ADRs too. With no server running it fails, and so do `/release-docs` and the stop hook.
+
+</div>
+<div class="do">
+
+Do: `bash` for a command the reader runs
+
+````markdown
+```bash
+curl -s http://localhost:8080/health
+```
+````
+
+Keep `console` for a safe command whose output the doc shows, such as `--help`.
+
+</div>
+</div>
+
 ## During the build
 
 <div class="vs">
@@ -333,6 +536,23 @@ Then every question from the guard was approved without a person seeing it: **4 
 Do: manual permissions; allow repeats exactly
 
 Select **Allow Exact Command in this Session** for the test command and `trace.py`, and read the other commands before you approve them.
+
+</div>
+</div>
+
+<div class="vs">
+<div class="dont">
+
+Don't: copy the rules into `.github/copilot-instructions.md` while the plugin is on
+
+The plugin already sends them, so each request carries them twice: about 320 tokens more.
+
+</div>
+<div class="do">
+
+Do: one route per project
+
+The plugin, or `frugal_init.py --via files` in tools that load no plugins. Keep your own instructions in `.github/copilot-instructions.md`; the plugin leaves that file alone.
 
 </div>
 </div>

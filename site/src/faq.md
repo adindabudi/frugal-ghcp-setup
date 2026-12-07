@@ -64,7 +64,7 @@ In the plan, every heading starts a milestone, and every ID under it belongs to 
 - Move an ID only into a milestone that has not started.
 - Keep the mark the agent puts on a finished milestone, such as `(done)` in its heading.
 
-To check a file after an edit, ask the skill that wrote it, for example: `/prd-to-release Check docs/plan.md with trace.py plan, fix only what it lists, then stop.`
+To check a file after an edit, ask the skill that wrote it, for example: `/prd-to-release Check docs/plan.md with trace.py plan, fix only what it lists, then stop.` [Do's and don'ts](do-dont.md#editing-the-spec-adrs-and-plan-yourself) shows the edits that break a check, each next to the one to use instead.
 
 **Can the PRD or an ADR hold API details, such as a JSON body?**
 Yes. Put a body, a response or a command in a fenced code block (```` ```json ````, ```` ```bash ````) under the requirement: the checks read it as that requirement's text. Three things to watch:

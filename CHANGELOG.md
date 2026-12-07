@@ -28,7 +28,8 @@ someone who installed them.
   an option or a section.
 - The guide's FAQ says what installing a plugin puts in a project (nothing: the rules come with the plugin, and your
   own `.github/copilot-instructions.md` stays as it is) and how to add your own details to the PRD, an ADR or the
-  plan.
+  plan. Do's and don'ts has a section on the edits that break a check, such as `Contoh:` for `Example:` or a table
+  whose rows start with an error code.
 
 ## 0.1.2 - 2026-12-06
 
