@@ -69,6 +69,19 @@ In the plan, every heading starts a milestone, and every ID under it belongs to 
 
 To check a file after an edit, ask the skill that wrote it, for example: `/prd-to-release Check docs/plan.md with trace.py plan, fix only what it lists, then stop.` [Do's and don'ts](do-dont.md#editing-the-spec-adrs-and-plan-yourself) shows the edits that break a check, each next to the one to use instead.
 
+**Do I edit the file myself, or go through `/change`?**
+It depends on whether the detail changes what the software must do:
+
+| The detail | How |
+| --- | --- |
+| Context, a reason, a note, or an example of what is already built, such as a request body in a code block | Edit the file, run its check, commit |
+| New or changed behaviour of what is already built: a new requirement, a message, a limit or a field | `/change <what changes>`: it writes the requirement with the next free ID, a test that fails first, then the code |
+| Requirements nobody has built yet, such as the next sprint's stories | Edit `docs/PRD.md`, or `/prd-author Add these stories to docs/PRD.md: ...`; then `/prd-to-release` builds them |
+| A decision that replaces an accepted ADR | `/adr`: a new ADR, and the old one's status becomes `superseded by NNNN`. Then `/change` if the code must follow |
+| The plan's order or notes | Edit `docs/plan.md`, moving IDs only between milestones that have not started, then `trace.py plan` |
+
+Edited by hand, a rule of a requirement that is already built makes `trace.py check` fail: a quoted text in it that the code does not contain is `SPEC TEXT NOT IN THE BUILD`, and a new requirement is `NO TEST names`. Quoted values after `Example:` are test data and are not looked for in the code.
+
 **Can the PRD or an ADR hold API details, such as a JSON body?**
 Yes. Put a body, a response or a command in a fenced code block (```` ```json ````, ```` ```bash ````) under the requirement: the checks read it as that requirement's text. Three things to watch:
 - JSON written in a sentence without backticks counts as text the app must show, so `check` looks for its sample values in the code. Use backticks or a code block.

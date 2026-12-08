@@ -32,6 +32,8 @@ someone who installed them.
   whose rows start with an error code.
 - The guide's FAQ says whether to add RTK, a tool that shortens command output: replayed over 1,256 stored GPT-6 Luna
   sessions, it would have removed about 0.5% of the credits and hidden 20% of the changed lines of diffs.
+- The guide's FAQ says when to edit the PRD, an ADR or the plan by hand and when to go through `/change`, `/adr` or
+  `/prd-author`.
 
 ## 0.1.2 - 2026-12-06
 
