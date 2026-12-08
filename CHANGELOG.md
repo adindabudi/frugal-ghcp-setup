@@ -34,6 +34,9 @@ someone who installed them.
   sessions, it would have removed about 0.5% of the credits and hidden 20% of the changed lines of diffs.
 - The guide's FAQ says when to edit the PRD, an ADR or the plan by hand and when to go through `/change`, `/adr` or
   `/prd-author`.
+- The guide's workflow page draws the ways to change a built project and the steps of a sprint as diagrams. User
+  stories have a section of their own with the two ways to add them: `/prd-author` writes them with `FR-` numbers, or
+  you write them into `docs/PRD.md` with your backlog's IDs.
 
 ## 0.1.2 - 2026-12-06
 

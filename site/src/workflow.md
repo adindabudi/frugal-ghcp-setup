@@ -20,7 +20,7 @@
 | An idea or a brief | `/prd-author`, followed by the idea in a sentence or two |
 | An FSD as a PDF or Word file | Install `frugal-extras`, attach the file, then type `/prd-author` |
 | A PRD with requirement IDs | `/prd-to-release Build the app from docs/PRD.md.` |
-| User stories for the next sprint | `/prd-author`, followed by the stories and their acceptance criteria ([Working in sprints](#working-in-sprints)) |
+| User stories | `/prd-author`, followed by the stories and their acceptance criteria, or your backlog's IDs in `docs/PRD.md` ([User stories](#user-stories)) |
 | Code that already exists | `/change`, `/fix-bug` or `/review-change` |
 
 ## Example: Splitbill, from an idea to a release
@@ -124,28 +124,37 @@ Expected: it settles the file like any other CSV (FR-1).
 
 Both end with `change.py check`, which fails if a test was lost or if the new test also passes on the old code. Before a release, `/release-docs` brings the docs up to date.
 
-## Working in sprints
+## Changes after the build
 
-The spec can grow one sprint at a time. Spec the stories of the next sprint, build them, and add the stories of the sprint after that to the same `docs/PRD.md`. A user story with its acceptance criteria becomes a requirement with an ID and an example.
+<figure class="dg">
+<p class="dg-title">Which way, for a change after the build</p>
+<ol class="dg-routes">
+  <li><p class="when"><b>It explains what is built</b><small>A reason, a note, an example such as a request body</small></p><ol class="dg-chain"><li><span>Edit the file</span></li><li class="check"><span>The file's check</span></li><li><span>Commit</span></li></ol></li>
+  <li><p class="when"><b>It changes what the software does</b><small>A new requirement, a message, a limit, a field</small></p><ol class="dg-chain"><li><span><code>/change</code></span></li><li><span>The requirement: a new ID, or the one it changes</span></li><li><span>A test that fails first</span></li><li><span>The code</span></li><li class="check"><span><code>change.py check</code></span></li></ol></li>
+  <li><p class="when"><b>The software does not do what the PRD says</b><small>A bug</small></p><ol class="dg-chain"><li><span><code>/fix-bug</code></span></li><li><span>A test that fails with the bug</span></li><li><span>The fix</span></li><li class="check"><span><code>change.py check</code></span></li></ol></li>
+  <li><p class="when"><b>Nobody has built it yet</b><small>The next sprint's <a href="#user-stories">stories</a></small></p><ol class="dg-chain"><li><span><code>docs/PRD.md</code> or <code>/prd-author</code></span></li><li><span><code>/prd-to-release</code></span></li><li class="check"><span><code>trace.py check --run</code></span></li></ol></li>
+  <li><p class="when"><b>It replaces an accepted decision</b><small>Another database, host or framework</small></p><ol class="dg-chain"><li><span><code>/adr</code>: a new ADR</span></li><li><span>The old one: <code>superseded by NNNN</code></span></li><li class="check"><span><code>adr.py check</code></span></li><li><span><code>/change</code>, if the code must follow</span></li></ol></li>
+  <li><p class="when"><b>The plan's order or notes</b><small>Move an ID only between milestones that have not started</small></p><ol class="dg-chain"><li><span>Edit <code>docs/plan.md</code></span></li><li class="check"><span><code>trace.py plan</code></span></li><li><span>Commit</span></li></ol></li>
+</ol>
+<figcaption class="dg-note">Start each skill in a new chat. The step in bold is the script that says whether the work is done, with no model call. The file's check is <code>trace.py lint --strict</code> for the PRD, <code>adr.py check</code> for an ADR and <code>trace.py plan</code> for the plan.</figcaption>
+</figure>
 
-| In each sprint | Type, each in a new chat |
-| --- | --- |
-| Add the sprint's stories to the spec | `/prd-author Add these stories to docs/PRD.md: <each story with its acceptance criteria>` |
-| Build them | `/prd-to-release Build the requirements in docs/PRD.md that have no test yet.` |
-| A small story, or a change to what shipped | `/change <the story>` |
-| A bug | `/fix-bug <the symptom, the steps, what you saw and what you expected>` |
-| Before the sprint review | `/tighten-tests`, then `/review-change` |
-| Before a release | `/release-docs` |
+A detail typed into a built requirement's rule is a change of what the software does: a quoted message there makes `trace.py check` fail until the code holds it. Quoted values after `Example:` are test data and are not looked for in the code.
 
-`/prd-author` and `/change` keep every ID and give each new requirement the next free number, so the tests and decisions that name an ID still point at the right requirement. The acceptance tests of earlier sprints stay locked. `trace.py check` fails when one of them loses lines, unless `trace.py lock --accept` recorded that you agreed to the change.
+## User stories
 
-`frugal-gate` works in sprints too. Its hook lets a chat stop that changed only Markdown files, such as the chat that adds stories. A story added to the PRD after the tests were last locked waits, untested, until its build locks the tests again, so a bug fix before that build is not held to it. From then on, the build is held to every story it was given.
+A story is a requirement once its line starts with an ID. Its acceptance criteria are its examples, and a test covers the story when the test names the ID.
 
-Use over several sprints is not measured.
+<figure class="dg">
+<p class="dg-title">Two ways to add stories to the spec</p>
+<ol class="dg-routes">
+  <li><p class="when"><b>Let <code>/prd-author</code> write them</b><small>When you do not need to keep your backlog's IDs</small></p><ol class="dg-chain"><li><span><code>/prd-author</code> with the stories</span></li><li><span>One requirement per story, with the next free <code>FR-</code> number</span></li><li class="check"><span><code>trace.py lint --strict</code></span></li></ol></li>
+  <li><p class="when"><b>Keep your backlog's IDs</b><small><code>US-12</code> from the first story, a key such as <code>SHOP-101</code> once three stories use it</small></p><ol class="dg-chain"><li><span>Write them into <code>docs/PRD.md</code> yourself</span></li><li><span>Commit</span></li></ol></li>
+</ol>
+<figcaption class="dg-note">Either way, a new chat builds them with <code>/prd-to-release</code>. It first runs <code>trace.py init</code> and <code>lint</code> on the stories, then asks what they leave open.</figcaption>
+</figure>
 
-### User stories with your own IDs
-
-The checks only need each requirement to start with an ID, so stories can keep the IDs your backlog gave them. `US-12` works from the first story; another prefix, such as the Jira key `SHOP-101`, works once three stories use it. `/prd-author` writes `FR-` lines, so to keep your IDs, add the stories to `docs/PRD.md` yourself and build them with `/prd-to-release`, which first asks about anything the spec leaves open.
+A story with its acceptance criteria:
 
 ```markdown
 - US-12: As a host, I want to create a room, so that players can join it.
@@ -153,8 +162,31 @@ The checks only need each requirement to start with an ID, so stories can keep t
   - Given 20 players in the room, when a 21st joins, then they see "Room is full".
 ```
 
-- Write the acceptance criteria under their story, without IDs of their own. A test covers the story when it names the ID, as in `test_us_12_room_is_full` or a `# US-12` comment. A criterion with its own ID, such as `AC-3`, is a requirement of its own and needs its own test.
+- Write the criteria under their story, without IDs of their own. A test covers the story when it names the ID, as in `test_us_12_room_is_full` or a `# US-12` comment. A criterion with its own ID, such as `AC-3`, is a requirement of its own and needs its own test.
+- A text in quotes is what the app shows, word for word: `trace.py check` fails until the code holds `"Room is full"`.
 - A non-functional target is checked only when the spec gives its number. Write it as a criterion of the story it affects (`Given 200 players, the scores appear within 2 seconds`) or as a line with its own ID.
+
+## Working in sprints
+
+The spec can grow one sprint at a time: each sprint adds its stories to the same `docs/PRD.md`, and its build takes the requirements that have no test yet.
+
+<figure class="dg">
+<p class="dg-title">One sprint, each stage in a new chat</p>
+<ol class="dg-steps">
+<li><span><b>The stories.</b> <code>/prd-author Add these stories to docs/PRD.md: &lt;each story with its acceptance criteria&gt;</code>, or write them in with your backlog's IDs (<a href="#user-stories">User stories</a>).</span></li>
+<li><span><b>The build.</b> <code>/prd-to-release Build the requirements in docs/PRD.md that have no test yet.</code></span></li>
+<li><span><b>During the sprint.</b> <code>/change &lt;the story&gt;</code> for a small story or a change to what shipped, and <code>/fix-bug &lt;the symptom, the steps, what you saw and what you expected&gt;</code> for a bug.</span></li>
+<li><span><b>Before the sprint review.</b> <code>/tighten-tests</code>, then <code>/review-change</code>.</span></li>
+<li><span><b>Before a release.</b> <code>/release-docs</code>.</span></li>
+</ol>
+<figcaption class="dg-note">The next sprint starts again at step 1, in the same <code>docs/PRD.md</code>.</figcaption>
+</figure>
+
+`/prd-author` and `/change` keep every ID and give each new requirement the next free number, so the tests and decisions that name an ID still point at the right requirement. The acceptance tests of earlier sprints stay locked. `trace.py check` fails when one of them loses lines, unless `trace.py lock --accept` recorded that you agreed to the change.
+
+`frugal-gate` works in sprints too. Its hook lets a chat stop that changed only Markdown files, such as the chat that adds stories. A story added to the PRD after the tests were last locked waits, untested, until its build locks the tests again, so a bug fix before that build is not held to it. From then on, the build is held to every story it was given.
+
+Use over several sprints is not measured.
 
 ## When the reply says NOT DONE
 

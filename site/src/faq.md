@@ -30,7 +30,7 @@ No. Keep one workflow per project. Add `frugal` for the rules and the guard, and
 No. Spec the next increment, build it, and add the next sprint's stories to the same PRD; [Working in sprints](workflow.md#working-in-sprints) has the steps. Use over several sprints is not measured.
 
 **We write user stories, not FR and NFR. Does that work?**
-Yes. The checks only need each story to start with an ID, such as `US-12` or a key from your backlog like `SHOP-101`. Put the acceptance criteria under the story, and give a non-functional target its number. [User stories with your own IDs](workflow.md#user-stories-with-your-own-ids) has an example.
+Yes. The checks only need each story to start with an ID, such as `US-12` or a key from your backlog like `SHOP-101`. Put the acceptance criteria under the story, and give a non-functional target its number. [User stories](workflow.md#user-stories) has an example and the two ways to add stories.
 
 **Should the agent delete code comments?**
 No. The fourth rule asks for few, useful ones: the requirement, user story or ADR a piece of code serves and why, in a few plain words, as in `# FR-4: skip empty rows, never reject them`. A later chat finds that code by searching for the ID. The agent writes nothing about the chat and nothing the code already says, keeps the other comments, and fixes one its change makes wrong. `trace.py check` lists an ID in the code that the PRD no longer has or an ADR that was replaced, and `change.py check` fails when a change leaves one behind. Not measured.
@@ -70,15 +70,7 @@ In the plan, every heading starts a milestone, and every ID under it belongs to 
 To check a file after an edit, ask the skill that wrote it, for example: `/prd-to-release Check docs/plan.md with trace.py plan, fix only what it lists, then stop.` [Do's and don'ts](do-dont.md#editing-the-spec-adrs-and-plan-yourself) shows the edits that break a check, each next to the one to use instead.
 
 **Do I edit the file myself, or go through `/change`?**
-It depends on whether the detail changes what the software must do:
-
-| The detail | How |
-| --- | --- |
-| Context, a reason, a note, or an example of what is already built, such as a request body in a code block | Edit the file, run its check, commit |
-| New or changed behaviour of what is already built: a new requirement, a message, a limit or a field | `/change <what changes>`: it writes the requirement with the next free ID, a test that fails first, then the code |
-| Requirements nobody has built yet, such as the next sprint's stories | Edit `docs/PRD.md`, or `/prd-author Add these stories to docs/PRD.md: ...`; then `/prd-to-release` builds them |
-| A decision that replaces an accepted ADR | `/adr`: a new ADR, and the old one's status becomes `superseded by NNNN`. Then `/change` if the code must follow |
-| The plan's order or notes | Edit `docs/plan.md`, moving IDs only between milestones that have not started, then `trace.py plan` |
+It depends on whether the detail changes what the software must do. Edit the file yourself for context, a reason, a note, or an example of what is already built, such as a request body in a code block; then run the file's check and commit. A new or changed behaviour of what is built goes through `/change`, a bug through `/fix-bug`, and a decision that replaces an accepted ADR through `/adr`. [Changes after the build](workflow.md#changes-after-the-build) shows each case with its steps.
 
 Edited by hand, a rule of a requirement that is already built makes `trace.py check` fail: a quoted text in it that the code does not contain is `SPEC TEXT NOT IN THE BUILD`, and a new requirement is `NO TEST names`. Quoted values after `Example:` are test data and are not looked for in the code.
 

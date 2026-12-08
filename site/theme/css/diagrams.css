@@ -42,3 +42,18 @@
 .dg-bar.do .val { color: var(--color-do-ink); }
 .dg-bar.dont .val { color: var(--color-dont-ink); }
 @media (max-width: 40rem) { .dg-bar { grid-template-columns: minmax(0, 1fr) auto; } .dg-bar .label { grid-column: 1 / -1; } }
+
+/* routes: one row per case, what you have on the left and its steps in order on the right; a step with .check is
+   the script that decides, in bold with the do colour, so it does not rest on colour alone */
+.dg-routes { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5em; }
+.dg-routes > li { display: grid; grid-template-columns: minmax(0, 15em) minmax(0, 1fr); gap: 0.45em 1em; align-items: center; max-width: none; margin: 0; padding: 0.6em 0.75em; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-3); }
+.dg-routes .when { margin: 0; max-width: none; color: var(--color-ink); }
+.dg-routes .when b { display: block; font-family: var(--font-display); font-weight: 600; }
+.dg-routes .when small { display: block; color: var(--color-ink-2); font-size: 0.8125rem; }
+.dg-chain { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; row-gap: 0.4em; }
+.dg-chain > li { display: flex; align-items: center; max-width: none; margin: 0; }
+.dg-chain > li > span { padding: 0.3em 0.6em; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-2); color: var(--color-ink); font-size: 0.8125rem; line-height: 1.35; }
+.dg-chain > li.check > span { border-color: var(--color-do); color: var(--color-do-ink); font-weight: 600; }
+.dg-chain > li + li::before { content: "\2192"; content: "\2192" / ""; padding: 0 0.45em; color: var(--color-ink-2); }
+.dg-chain code { white-space: nowrap; }
+@media (max-width: 40rem) { .dg-routes > li { grid-template-columns: minmax(0, 1fr); } }
