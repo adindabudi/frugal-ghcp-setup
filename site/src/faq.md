@@ -41,6 +41,9 @@ One per stage. A PRD of up to about 40 requirements builds in one chat; a bigger
 **Should I turn the MCP servers off to save credits?**
 No need. Copilot CLI, and VS Code with **Copilot** selected under the chat box, put only a short entry for each MCP tool in a request and load the tool's full description when the model uses it. 11 servers with 70 tools added about 1,700 tokens to each request, an estimated 1 to 2% of a Luna session. Keep the servers your project uses.
 
+**Should I add RTK, or another tool that shortens command output?**
+Not to save credits. Replayed offline over 1,256 stored GPT-6 Luna sessions in Copilot CLI (8,942 credits), the output of the commands RTK 1.3.0 rewrites cost 3.3% of the credits, and its filters would have removed about 0.5%. Most of what a session reads comes from Copilot's own tools, which RTK does not see, such as viewing files and searching, and an output already in the chat is read back from the prompt cache at a tenth of the price. In the same sessions, RTK would have hidden 20% of the changed lines of `git diff` and `git show`, and every block of print and log output that pytest captured, which a review and a bug fix need. Its hook does not break the prompt cache, but `rtk init --copilot` adds about 255 tokens to `.github/copilot-instructions.md`; add anything like it between chats. Not tested in new runs: telling a saving this small from chance would take hundreds of paired runs.
+
 **Can I trust "Done"?**
 The status line at the start of the reply comes from a script (`trace.py check --run`, `change.py check`), so you can trust it more than the agent's own words. Still, run the tests yourself before you merge.
 
