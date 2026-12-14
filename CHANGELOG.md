@@ -12,8 +12,8 @@ someone who installed them.
 - `frugal`, `frugal-gate` and `frugal-extras`: the trace gate and the stop-check hook of `/correct` read their input
   as UTF-8 too. On Windows a project folder with a letter such as `é` became a folder that does not exist, and the
   chat could stop without a check. Not seen at the workshop; found while fixing the guard.
-- `frugal` and `frugal-gate`: `trace.py lock` and its check of the locked tests leave out the test files in
-  dependency folders, which `trace.py check` never reads: `node_modules`, `.venv`, `venv` and `.tox`. A workshop
+- `frugal` and `frugal-gate`: `trace.py lock` and its check of the locked tests leave out the test files in the
+  project's dependency folders, which `trace.py check` never reads: `node_modules`, `.venv`, `venv` and `.tox`. A workshop
   project that committed `node_modules` and ignored it later was told its acceptance tests had lost lines, and the
   agent moved the lock with `--accept`.
 - `frugal-extras`: `doc-to-md` asks uvx for Python 3.11 to 3.13 unless `UV_PYTHON` names another. uv took the first

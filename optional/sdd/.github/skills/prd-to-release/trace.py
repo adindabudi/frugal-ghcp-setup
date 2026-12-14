@@ -1183,24 +1183,34 @@ def git(root, *args):
     return p.stdout if p.returncode == 0 else None
 
 
-# dependency folders, which check skips wherever they are and which hold no project: a test file under one is no
-# acceptance test, wherever the project sits in its repository (git prints paths from the repository's top)
+# dependency folders, which check skips: a test file in one inside the project is no acceptance test. Only the part of
+# a path below the project's folder counts, as a project can sit in a folder of the same name (venv/my-app)
 DEPENDENCY_DIRS = {"node_modules", ".venv", "venv", ".tox"}
 
 
-def looks_like_test(rel):
+def git_prefix(root):
+    """The project folder's place in its git repository as git prints paths ("app/"), "" at the top or outside git."""
+    return (git(root, "rev-parse", "--show-prefix") or "").strip()
+
+
+def looks_like_test(rel, prefix=""):
     """A path, as git prints it, that check could read as a test file (is_test_file without reading it); one under a
-    dependency folder such as node_modules is not."""
+    dependency folder of the project, such as node_modules, is not. git prints paths from the repository's top, so
+    the folders are looked for below prefix (git_prefix), which is compared without case: the index can hold a
+    folder's old case after a rename on Windows or macOS. A path that does not start with it (diff.relative prints
+    paths from the project's folder) is looked at whole."""
     parts = pathlib.PurePosixPath(rel).parts
-    return pathlib.PurePosixPath(rel).suffix in SOURCE_EXT and not any(p in DEPENDENCY_DIRS for p in parts[:-1]) and (
+    inside = rel[len(prefix):] if prefix and rel[:len(prefix)].lower() == prefix.lower() else rel
+    return pathlib.PurePosixPath(rel).suffix in SOURCE_EXT and not any(
+        p in DEPENDENCY_DIRS for p in pathlib.PurePosixPath(inside).parts[:-1]) and (
         any(p in TEST_DIRS for p in parts[:-1]) or bool(TEST_NAME.match(parts[-1])))
 
 
-def lost_test_lines(numstat):
+def lost_test_lines(numstat, prefix=""):
     losses = []
     for row in (numstat or "").splitlines():
         added, deleted, path = (row.split("\t") + ["", "", ""])[:3]
-        if deleted.isdigit() and int(deleted) > 0 and looks_like_test(path):
+        if deleted.isdigit() and int(deleted) > 0 and looks_like_test(path, prefix):
             losses.append("%s (-%s lines)" % (path, deleted))
     return losses
 
@@ -1215,7 +1225,7 @@ def locked_test_losses(root):
     if sha and not COMMIT_ID.fullmatch(sha):
         return sha, ["docs/trace.lock names no commit, so the agreed tests cannot be compared (restore it with git, or "
                      "run `trace.py lock` to agree on the tests as they are now)"]
-    return sha, lost_test_lines(git(root, "diff", "--numstat", sha) if sha else None)
+    return sha, (lost_test_lines(git(root, "diff", "--numstat", sha), git_prefix(root)) if sha else [])
 
 
 def lock_history(root):
@@ -1239,12 +1249,13 @@ def trace_text(root):
 def unrecorded_lock_moves(root, values=None):
     """Moves of the lock past tests that lost lines which docs/trace.md does not record (`lock --accept` records them):
     docs/trace.lock edited by hand. [(old sha, new sha, losses)]"""
-    record, moves = trace_text(root), []
+    record, moves, prefix = trace_text(root), [], None
     values = lock_history(root) if values is None else values
     for old, new in zip(values, values[1:]):
         if not old or not new or old == new or new[:12] in record:
             continue
-        losses = lost_test_lines(git(root, "diff", "--numstat", old, new))
+        prefix = git_prefix(root) if prefix is None else prefix
+        losses = lost_test_lines(git(root, "diff", "--numstat", old, new), prefix)
         if losses:
             moves.append((old, new, losses))
     return moves
@@ -1852,7 +1863,9 @@ def cmd_lock(a, root):
     if not sha:
         print("trace.py lock needs a git repository with the acceptance tests committed.")
         return 2
-    dirty = [row[3:] for row in (git(root, "status", "--porcelain") or "").splitlines() if looks_like_test(row[3:])]
+    prefix = git_prefix(root)
+    dirty = [row[3:] for row in (git(root, "status", "--porcelain") or "").splitlines()
+             if looks_like_test(row[3:], prefix)]
     if dirty:
         print("Commit the test files first: " + ", ".join(dirty))
         return 1
