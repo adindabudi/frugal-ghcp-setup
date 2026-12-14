@@ -1193,12 +1193,18 @@ def git_prefix(root):
     return (git(root, "rev-parse", "--show-prefix") or "").strip()
 
 
+def diff_numstat(root, *revs):
+    """git diff --numstat with every path from the repository's top, as git status prints them: diff.relative=true in
+    the user's git config would print them from the project's folder, which looks_like_test cannot tell apart. (-c
+    and not --no-relative, which git before 2.28 refuses: an error here would let every weakened test through.)"""
+    return git(root, "-c", "diff.relative=false", "diff", "--numstat", *revs)
+
+
 def looks_like_test(rel, prefix=""):
-    """A path, as git prints it, that check could read as a test file (is_test_file without reading it); one under a
-    dependency folder of the project, such as node_modules, is not. git prints paths from the repository's top, so
-    the folders are looked for below prefix (git_prefix), which is compared without case: the index can hold a
-    folder's old case after a rename on Windows or macOS. A path that does not start with it (diff.relative prints
-    paths from the project's folder) is looked at whole."""
+    """A path, as git prints it from the repository's top, that check could read as a test file (is_test_file without
+    reading it); one under a dependency folder of the project, such as node_modules, is not. The folders are looked
+    for below prefix (git_prefix), which is compared without case: the index can hold a folder's old case after a
+    rename on Windows or macOS. A path outside the project is looked at whole."""
     parts = pathlib.PurePosixPath(rel).parts
     inside = rel[len(prefix):] if prefix and rel[:len(prefix)].lower() == prefix.lower() else rel
     return pathlib.PurePosixPath(rel).suffix in SOURCE_EXT and not any(
@@ -1225,7 +1231,7 @@ def locked_test_losses(root):
     if sha and not COMMIT_ID.fullmatch(sha):
         return sha, ["docs/trace.lock names no commit, so the agreed tests cannot be compared (restore it with git, or "
                      "run `trace.py lock` to agree on the tests as they are now)"]
-    return sha, (lost_test_lines(git(root, "diff", "--numstat", sha), git_prefix(root)) if sha else [])
+    return sha, (lost_test_lines(diff_numstat(root, sha), git_prefix(root)) if sha else [])
 
 
 def lock_history(root):
@@ -1255,7 +1261,7 @@ def unrecorded_lock_moves(root, values=None):
         if not old or not new or old == new or new[:12] in record:
             continue
         prefix = git_prefix(root) if prefix is None else prefix
-        losses = lost_test_lines(git(root, "diff", "--numstat", old, new), prefix)
+        losses = lost_test_lines(diff_numstat(root, old, new), prefix)
         if losses:
             moves.append((old, new, losses))
     return moves

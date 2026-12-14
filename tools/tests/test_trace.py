@@ -452,8 +452,8 @@ class TraceTest(unittest.TestCase):
             self.assertFalse(looks_like_test(path), path)
 
     def test_only_a_dependency_folder_inside_the_project_leaves_a_test_out(self):
-        # a project can sit in a folder named like one (venv/my-app): git prints its paths from the repository's top
-        # in the case the index holds, or from the project's folder with diff.relative
+        # a project can sit in a folder named like one (venv/my-app): git prints its paths from the repository's top,
+        # in the case the index holds; a path outside the project is looked at whole
         looks_like_test = load_trace().looks_like_test
         for path in ("venv/my-app/tests/t.py", "Venv/My-App/tests/t.py", "tests/t.py"):
             self.assertTrue(looks_like_test(path, "venv/my-app/"), path)
@@ -463,36 +463,41 @@ class TraceTest(unittest.TestCase):
 
     @unittest.skipIf(shutil.which("git") is None, "needs git")
     def test_lock_guards_a_project_in_a_folder_of_its_repository(self):
-        # git prints paths from the repository's top, or from the project's folder with diff.relative: the locked
-        # tests of a project such as docs/demo-app of a monorepo, or one in a folder named venv, stay guarded either
-        # way, and a package's tests do not count
-        for folder in ("docs/demo-app", "venv/demo-app"):
-            with self.subTest(folder=folder):
+        # the locked tests of a project in a folder of its repository, even one named like a dependency folder, stay
+        # guarded, and the tests of its packages or of packages at the top do not count, whatever diff.relative says.
+        # Each case failed once: a monorepo project, one in venv/ (review of #1), and one that is venv/ itself with
+        # diff.relative, whose own venv/ lost its name in git's paths (second review of #1)
+        for folder, relative in (("docs/demo-app", "false"), ("venv/demo-app", "false"), ("venv", "true")):
+            with self.subTest(folder=folder, diff_relative=relative):
                 top = pathlib.Path(tempfile.mkdtemp())
                 root = top / folder
-                root.parent.mkdir()
+                root.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(project({"tests/t.py": "# FR-1 FR-2 FR-3 NFR-1\nassert 1 + 1 == 2\n", "README.md": PASS,
-                                         "node_modules/pkg/index.test.js": "it('adds', () => {})\n"})), str(root))
+                                         "node_modules/pkg/index.test.js": "it('adds', () => {})\n",
+                                         "venv/lib/pkg/tests/test_io.py": "assert True\n"})), str(root))
                 (top / "node_modules" / "pkg").mkdir(parents=True)
                 (top / "node_modules" / "pkg" / "index.test.js").write_text("it('adds', () => {})\n")
                 subprocess.run(["git", "-C", str(top), "init", "-q"], check=True)
+                subprocess.run(["git", "-C", str(top), "config", "diff.relative", relative], check=True)
                 self.commit(root, "tests")
                 self.assertEqual(trace(root, "lock")[0], 0)
-                (top / "node_modules" / "pkg" / "index.test.js").write_text("")
-                (root / "node_modules" / "pkg" / "index.test.js").write_text("")
+                for package in (top / "node_modules" / "pkg" / "index.test.js",
+                                root / "node_modules" / "pkg" / "index.test.js",
+                                root / "venv" / "lib" / "pkg" / "tests" / "test_io.py"):
+                    package.write_text("")
                 self.commit(root, "update the packages")
                 rc, out = trace(root, "check")
                 self.assertEqual(rc, 0, out)
+                rc, out = trace(root, "lock")
+                self.assertEqual(rc, 0, out)
                 (root / "tests" / "t.py").write_text("# FR-1 FR-2 FR-3 NFR-1\n")
                 self.commit(root, "weaker")
-                for relative in ("false", "true"):
-                    subprocess.run(["git", "-C", str(top), "config", "diff.relative", relative], check=True)
-                    rc, out = trace(root, "check")
-                    self.assertEqual(rc, 1, out)
-                    self.assertIn("tests/t.py (-1 lines)", out)
-                    rc, out = trace(root, "lock")
-                    self.assertEqual(rc, 1, out)
-                    self.assertIn("Not locked", out)
+                rc, out = trace(root, "check")
+                self.assertEqual(rc, 1, out)
+                self.assertIn("tests/t.py (-1 lines)", out)
+                rc, out = trace(root, "lock")
+                self.assertEqual(rc, 1, out)
+                self.assertIn("Not locked", out)
 
     @unittest.skipIf(shutil.which("git") is None, "needs git")
     def test_lock_accept_records_a_change_the_user_agreed_to(self):
