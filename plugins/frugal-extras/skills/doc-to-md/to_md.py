@@ -20,9 +20,9 @@ same picture in a --pages render, and lists its main colours as hex read from th
 them by eye.
 
 MarkItDown (Microsoft, MIT) comes from the first of these that works: the markitdown package in this Python; uvx,
-under which this script runs itself again; the markitdown command; pipx. Page numbers and --pages need one of the
-first two. With none of them the script exits 2 and says how to install uv. Only the package download leaves the
-machine; the document does not.
+under which this script runs itself again, on a Python from 3.11 to 3.13 unless UV_PYTHON names another; the
+markitdown command; pipx. Page numbers and --pages need one of the first two. With none of them the script exits 2
+and says how to install uv. Only the package download leaves the machine; the document does not.
 """
 import argparse
 import hashlib
@@ -36,6 +36,10 @@ import sys
 import tempfile
 
 SPEC = "markitdown[pdf,docx,pptx,xlsx]>=0.1.9,<0.2"
+# the Pythons SPEC resolves to wheels for on Windows, macOS and Linux, x86-64 and ARM (uv, 8 Dec 2026). uv otherwise
+# takes the first Python it finds: 3.15 has no onnxruntime wheel (markitdown needs it through magika), 3.14 none for
+# Intel Macs or macOS before 14, and 3.10 no pandas wheel for Windows on ARM
+UV_PYTHON = ">=3.11,<3.14"
 CHILD = "FRUGAL_TO_MD_CHILD"
 VIEW_LIMIT = 20480
 SCALE = 1.5
@@ -111,6 +115,7 @@ def runner():
 def rerun(uvx, argv):
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     env[CHILD] = "1"
+    env.setdefault("UV_PYTHON", UV_PYTHON)  # an environment variable, not --python, so the user's UV_PYTHON wins
     return subprocess.call([uvx, "--quiet", "--from", SPEC, "python", os.path.abspath(__file__)] + list(argv), env=env)
 
 

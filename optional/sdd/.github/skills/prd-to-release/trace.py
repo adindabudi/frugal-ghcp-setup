@@ -1183,9 +1183,16 @@ def git(root, *args):
     return p.stdout if p.returncode == 0 else None
 
 
+# dependency folders, which check skips wherever they are and which hold no project: a test file under one is no
+# acceptance test, wherever the project sits in its repository (git prints paths from the repository's top)
+DEPENDENCY_DIRS = {"node_modules", ".venv", "venv", ".tox"}
+
+
 def looks_like_test(rel):
+    """A path, as git prints it, that check could read as a test file (is_test_file without reading it); one under a
+    dependency folder such as node_modules is not."""
     parts = pathlib.PurePosixPath(rel).parts
-    return pathlib.PurePosixPath(rel).suffix in SOURCE_EXT and (
+    return pathlib.PurePosixPath(rel).suffix in SOURCE_EXT and not any(p in DEPENDENCY_DIRS for p in parts[:-1]) and (
         any(p in TEST_DIRS for p in parts[:-1]) or bool(TEST_NAME.match(parts[-1])))
 
 
@@ -2790,11 +2797,18 @@ LAST_CHECK = (
     "that the chat goes back to its own model after that turn; otherwise what is left to do.")
 
 
+def read_stdin():
+    """The event as Copilot writes it, UTF-8: Python on Windows reads a pipe in the system code page (cp1252 here),
+    which turned a project folder with a non-ASCII letter into one that does not exist, and the gate let it stop."""
+    raw = getattr(sys.stdin, "buffer", None)
+    return raw.read().decode("utf-8", "replace") if raw is not None else sys.stdin.read()
+
+
 def cmd_gate(a, root):
     """agentStop hook: stdout is the hook decision. Each block makes the agent take one more turn (more credits), so
     it blocks at most TRACE_GATE_MAX times in a row, and the last block asks for an honest NOT DONE report."""
     try:
-        payload = json.load(sys.stdin)
+        payload = json.loads(read_stdin())
     except ValueError:
         payload = {}
     if not isinstance(payload, dict) or not payload:

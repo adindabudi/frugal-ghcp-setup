@@ -19,7 +19,7 @@ SCRIPT = ROOT / "optional" / "hooks" / "scripts" / "stop_check.py"
 SKILL_COPY = ROOT / "optional" / "extras" / ".github" / "skills" / "correct" / "stop_check.py"
 TRACE = ROOT / "optional" / "sdd" / ".github" / "skills" / "prd-to-release" / "trace.py"
 READERS = ("EDIT_TOOL", "EDIT_TOOLS", "TOOL_NAME_KEYS", "TOOL_ARG_KEYS", "EDIT_PATH_KEYS", "PATCH_FILE", "CLI_EVENTS",
-           "edit_paths", "transcript_edits", "in_tree")
+           "edit_paths", "transcript_edits", "in_tree", "read_stdin")
 GIT = shutil.which("git")
 
 # fails unless CHANGELOG.md changed between {base} and {head}
@@ -138,6 +138,21 @@ class StopCheckTest(unittest.TestCase):
         self.add_entry()
         self.assertIsNone(self.stop())
         self.assertEqual(self.log()[-1]["outcome"], "passed")
+
+    def test_a_project_folder_with_non_ascii_letters_is_checked_whatever_the_code_page(self):
+        # Copilot writes the event as UTF-8; Python on Windows reads a pipe in the system code page (cp1252 here),
+        # which turned a folder such as C:\Users\José\app into one that does not exist, so nothing was checked
+        moved = self.repo.with_name("José")
+        self.repo.rename(moved)
+        self.repo = moved
+        self.change()
+        event = json.dumps({"sessionId": "s", "cwd": str(moved)}, ensure_ascii=False).encode("utf-8")
+        out = io.StringIO()
+        with mock.patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(event), encoding="cp1252", errors="surrogateescape")), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(self.hook.main([]), 0)
+        self.assertTrue(out.getvalue(), "the stop check did not run")
+        self.assertIn("Add an entry to CHANGELOG.md", json.loads(out.getvalue())["reason"])
 
     def test_each_session_has_its_own_count(self):
         self.change()
