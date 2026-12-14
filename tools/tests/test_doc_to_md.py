@@ -112,6 +112,18 @@ class RunnerTest(unittest.TestCase):
     def test_the_child_run_under_uvx_does_not_call_uvx_again(self):
         self.assertEqual(self.run_without_module("uvx", child=True), (None, None))
 
+    def test_uvx_asks_for_a_python_markitdown_has_wheels_for_unless_the_user_named_one(self):
+        # uv otherwise takes the first Python it finds: on 3.15 no onnxruntime wheel exists (markitdown needs it through
+        # magika), and the run failed 5 times for 4 workshop participants (8 Dec 2026)
+        with mock.patch.object(to_md.subprocess, "call", return_value=0) as call, mock.patch.dict(os.environ):
+            os.environ.pop("UV_PYTHON", None)
+            self.assertEqual(to_md.rerun("/bin/uvx", ["spec.pdf"]), 0)
+            self.assertEqual(call.call_args[1]["env"]["UV_PYTHON"], ">=3.11,<3.14")
+            self.assertNotIn("--python", call.call_args[0][0])   # the flag would win over the user's UV_PYTHON
+            os.environ["UV_PYTHON"] = "3.12"
+            to_md.rerun("/bin/uvx", ["spec.pdf"])
+            self.assertEqual(call.call_args[1]["env"]["UV_PYTHON"], "3.12")
+
     def test_no_markitdown_exits_2_with_the_install_command(self):
         err = io.StringIO()
         with mock.patch.object(to_md, "runner", return_value=(None, None)), contextlib.redirect_stderr(err):

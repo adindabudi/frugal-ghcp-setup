@@ -1183,17 +1183,40 @@ def git(root, *args):
     return p.stdout if p.returncode == 0 else None
 
 
-def looks_like_test(rel):
+# dependency folders, which check skips: a test file in one inside the project is no acceptance test. Only the part of
+# a path below the project's folder counts, as a project can sit in a folder of the same name (venv/my-app)
+DEPENDENCY_DIRS = {"node_modules", ".venv", "venv", ".tox"}
+
+
+def git_prefix(root):
+    """The project folder's place in its git repository as git prints paths ("app/"), "" at the top or outside git."""
+    return (git(root, "rev-parse", "--show-prefix") or "").strip()
+
+
+def diff_numstat(root, *revs):
+    """git diff --numstat with every path from the repository's top, as git status prints them: diff.relative=true in
+    the user's git config would print them from the project's folder, which looks_like_test cannot tell apart. (-c
+    and not --no-relative, which git before 2.28 refuses: an error here would let every weakened test through.)"""
+    return git(root, "-c", "diff.relative=false", "diff", "--numstat", *revs)
+
+
+def looks_like_test(rel, prefix=""):
+    """A path, as git prints it from the repository's top, that check could read as a test file (is_test_file without
+    reading it); one under a dependency folder of the project, such as node_modules, is not. The folders are looked
+    for below prefix (git_prefix), which is compared without case: the index can hold a folder's old case after a
+    rename on Windows or macOS. A path outside the project is looked at whole."""
     parts = pathlib.PurePosixPath(rel).parts
-    return pathlib.PurePosixPath(rel).suffix in SOURCE_EXT and (
+    inside = rel[len(prefix):] if prefix and rel[:len(prefix)].lower() == prefix.lower() else rel
+    return pathlib.PurePosixPath(rel).suffix in SOURCE_EXT and not any(
+        p in DEPENDENCY_DIRS for p in pathlib.PurePosixPath(inside).parts[:-1]) and (
         any(p in TEST_DIRS for p in parts[:-1]) or bool(TEST_NAME.match(parts[-1])))
 
 
-def lost_test_lines(numstat):
+def lost_test_lines(numstat, prefix=""):
     losses = []
     for row in (numstat or "").splitlines():
         added, deleted, path = (row.split("\t") + ["", "", ""])[:3]
-        if deleted.isdigit() and int(deleted) > 0 and looks_like_test(path):
+        if deleted.isdigit() and int(deleted) > 0 and looks_like_test(path, prefix):
             losses.append("%s (-%s lines)" % (path, deleted))
     return losses
 
@@ -1208,7 +1231,7 @@ def locked_test_losses(root):
     if sha and not COMMIT_ID.fullmatch(sha):
         return sha, ["docs/trace.lock names no commit, so the agreed tests cannot be compared (restore it with git, or "
                      "run `trace.py lock` to agree on the tests as they are now)"]
-    return sha, lost_test_lines(git(root, "diff", "--numstat", sha) if sha else None)
+    return sha, (lost_test_lines(diff_numstat(root, sha), git_prefix(root)) if sha else [])
 
 
 def lock_history(root):
@@ -1232,12 +1255,13 @@ def trace_text(root):
 def unrecorded_lock_moves(root, values=None):
     """Moves of the lock past tests that lost lines which docs/trace.md does not record (`lock --accept` records them):
     docs/trace.lock edited by hand. [(old sha, new sha, losses)]"""
-    record, moves = trace_text(root), []
+    record, moves, prefix = trace_text(root), [], None
     values = lock_history(root) if values is None else values
     for old, new in zip(values, values[1:]):
         if not old or not new or old == new or new[:12] in record:
             continue
-        losses = lost_test_lines(git(root, "diff", "--numstat", old, new))
+        prefix = git_prefix(root) if prefix is None else prefix
+        losses = lost_test_lines(diff_numstat(root, old, new), prefix)
         if losses:
             moves.append((old, new, losses))
     return moves
@@ -1845,7 +1869,9 @@ def cmd_lock(a, root):
     if not sha:
         print("trace.py lock needs a git repository with the acceptance tests committed.")
         return 2
-    dirty = [row[3:] for row in (git(root, "status", "--porcelain") or "").splitlines() if looks_like_test(row[3:])]
+    prefix = git_prefix(root)
+    dirty = [row[3:] for row in (git(root, "status", "--porcelain") or "").splitlines()
+             if looks_like_test(row[3:], prefix)]
     if dirty:
         print("Commit the test files first: " + ", ".join(dirty))
         return 1
@@ -2790,11 +2816,18 @@ LAST_CHECK = (
     "that the chat goes back to its own model after that turn; otherwise what is left to do.")
 
 
+def read_stdin():
+    """The event as Copilot writes it, UTF-8: Python on Windows reads a pipe in the system code page (cp1252 here),
+    which turned a project folder with a non-ASCII letter into one that does not exist, and the gate let it stop."""
+    raw = getattr(sys.stdin, "buffer", None)
+    return raw.read().decode("utf-8", "replace") if raw is not None else sys.stdin.read()
+
+
 def cmd_gate(a, root):
     """agentStop hook: stdout is the hook decision. Each block makes the agent take one more turn (more credits), so
     it blocks at most TRACE_GATE_MAX times in a row, and the last block asks for an honest NOT DONE report."""
     try:
-        payload = json.load(sys.stdin)
+        payload = json.loads(read_stdin())
     except ValueError:
         payload = {}
     if not isinstance(payload, dict) or not payload:

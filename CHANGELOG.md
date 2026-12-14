@@ -3,6 +3,23 @@
 The plugins in `plugins/` share one version (`VERSION` in `tools/build_plugins.py`). Each entry says what changed for
 someone who installed them.
 
+## Unreleased
+
+- `frugal`: on Windows the shell guard no longer fails on a command that holds a character outside the system code
+  page, such as `❯` copied from test output. Python read the hook's input in that code page and the guard failed, so
+  Copilot denied the safe command ("hook errored"): 3 times for one participant of a workshop on 8 Dec 2026. The
+  guard now reads its input as UTF-8, as Copilot writes it.
+- `frugal`, `frugal-gate` and `frugal-extras`: the trace gate and the stop-check hook of `/correct` read their input
+  as UTF-8 too. On Windows a project folder with a letter such as `é` became a folder that does not exist, and the
+  chat could stop without a check. Not seen at the workshop; found while fixing the guard.
+- `frugal` and `frugal-gate`: `trace.py lock` and its check of the locked tests leave out the test files in the
+  project's dependency folders, which `trace.py check` never reads: `node_modules`, `.venv`, `venv` and `.tox`. A workshop
+  project that committed `node_modules` and ignored it later was told its acceptance tests had lost lines, and the
+  agent moved the lock with `--accept`.
+- `frugal-extras`: `doc-to-md` asks uvx for Python 3.11 to 3.13 unless `UV_PYTHON` names another. uv took the first
+  Python it found, and MarkItDown does not install on 3.15, or on 3.14 on an Intel Mac or a Mac before macOS 14
+  (`onnxruntime` has no wheel for them): the conversion failed 5 times for 4 participants of the workshop.
+
 ## 0.1.2 - 2026-12-06
 
 - `frugal`: when the tests fail at the start of `/change` or `/fix-bug`, `change.py` names the first line that

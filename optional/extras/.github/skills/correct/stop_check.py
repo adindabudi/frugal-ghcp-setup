@@ -163,10 +163,17 @@ def read_checks(root):
     return [line.strip() for line in text.splitlines() if line.strip() and not line.strip().startswith("#")]
 
 
+def read_stdin():
+    """The event as Copilot writes it, UTF-8: Python on Windows reads a pipe in the system code page (cp1252 here),
+    which turned a project folder with a non-ASCII letter into one that does not exist, so nothing was checked."""
+    raw = getattr(sys.stdin, "buffer", None)
+    return raw.read().decode("utf-8", "replace") if raw is not None else sys.stdin.read()
+
+
 def read_payload():
     """The event, or None for a subagent's (not the agent the user talks to) or an unreadable one."""
     try:
-        payload = json.load(sys.stdin)
+        payload = json.loads(read_stdin())
     except ValueError:
         return None
     if not isinstance(payload, dict) or payload.get("agentId") or payload.get("parentAgentId"):
