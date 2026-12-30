@@ -86,12 +86,19 @@ def judge(command, mode):
         return keyword, "Decision-1 unavailable (%s), keyword filter used" % str(error)[:60], {}
 
 
+def read_stdin():
+    """The hook event as Copilot writes it, UTF-8. Python on Windows reads a pipe in the system code page (cp1252
+    here), so a command holding ❯ arrived as a lone surrogate and the hook failed: Copilot then denied a safe command."""
+    raw = getattr(sys.stdin, "buffer", None)
+    return raw.read().decode("utf-8", "replace") if raw is not None else sys.stdin.read()
+
+
 def main():
     mode = os.environ.get("GUARD_MODE", "both")
     if mode == "off":
         return 0
     try:
-        payload = json.load(sys.stdin)
+        payload = json.loads(read_stdin())
         if payload.get("toolName", payload.get("tool_name")) not in ("bash", "powershell", "Bash", "run_in_terminal"):
             return 0
         command = command_of(payload)
@@ -101,9 +108,9 @@ def main():
         verdict, why, detail = judge(command, mode)
     except Exception:
         return 0  # a broken hook must never break the session
-    audit({"ts": int(started), "sha256": hashlib.sha256(command.encode()).hexdigest()[:16], "decision": verdict,
-           "why": why, "probs": detail, "ms": round((time.time() - started) * 1000), "rules": rules.VERSION,
-           "decision_model": os.environ.get("DECISION_DEPLOYMENT") or None})
+    audit({"ts": int(started), "sha256": hashlib.sha256(command.encode("utf-8", "replace")).hexdigest()[:16],
+           "decision": verdict, "why": why, "probs": detail, "ms": round((time.time() - started) * 1000),
+           "rules": rules.VERSION, "decision_model": os.environ.get("DECISION_DEPLOYMENT") or None})
     if verdict in ("deny", "ask"):
         reason = "Blocked by the shell guard (%s: %s). If this is intended, ask the user to run it." % (verdict, why)
         sys.stdout.write(json.dumps({

@@ -130,6 +130,18 @@ class TraceTest(unittest.TestCase):
         root = project({"tests/t.py": "# FR-1\n", "README.md": PASS})
         self.assertIsNone(self.gate(root, uuid.uuid4().hex, agentId="sub", parentAgentId="main"))
 
+    def test_gate_reads_the_event_as_utf8_whatever_the_code_page(self):
+        # Copilot writes the event as UTF-8; Python on Windows reads a pipe in the system code page (cp1252 here),
+        # which turned a project folder with a non-ASCII letter into one that does not exist, and the gate let it stop
+        root = project({"tests/t.py": "# FR-1\n", "README.md": PASS})
+        moved = root.with_name(root.name + "-José")
+        root.rename(moved)
+        event = json.dumps({"cwd": str(moved), "sessionId": uuid.uuid4().hex}, ensure_ascii=False).encode("utf-8")
+        p = subprocess.run([sys.executable, str(TRACE), "gate", "--root", str(moved)], input=event, capture_output=True,
+                           env=dict(os.environ, PYTHONIOENCODING="cp1252:surrogateescape"))
+        self.assertTrue(p.stdout, "the gate let the agent stop: %s" % p.stderr)
+        self.assertIn("FR-2, FR-3, NFR-1", json.loads(p.stdout)["reason"])
+
     def test_gate_is_silent_when_everything_is_covered_and_green_or_there_is_no_prd(self):
         root = project({"tests/t.py": "# FR-1 FR-2 FR-3 NFR-1\n", "README.md": PASS})
         self.assertIsNone(self.gate(root, uuid.uuid4().hex))
@@ -409,6 +421,83 @@ class TraceTest(unittest.TestCase):
         p = subprocess.run([sys.executable, str(TRACE), "lock", "--accept", reason, "--root", str(root)],
                            capture_output=True, text=True)
         return p.returncode, p.stdout
+
+    @unittest.skipIf(shutil.which("git") is None, "needs git")
+    def test_lock_and_check_leave_out_the_test_files_of_dependency_folders(self):
+        # a workshop project committed node_modules and ignored it later: lock then reported the packages' own test
+        # files as acceptance tests that lost lines, and the agent moved the lock with --accept (8 Dec 2026)
+        root = self.git_project({"tests/t.py": "# FR-1 FR-2 FR-3 NFR-1\nassert 1 + 1 == 2\n", "README.md": PASS,
+                                 "node_modules/pkg/index.test.js": "it('adds', () => {})\n",
+                                 ".venv/lib/pkg/tests/test_io.py": "assert True\n"})
+        self.assertEqual(trace(root, "lock")[0], 0)
+        (root / "node_modules" / "pkg" / "index.test.js").write_text("")
+        rc, out = trace(root, "lock")
+        self.assertEqual(rc, 0, out)   # an updated package is no test file to commit first
+        (root / ".gitignore").write_text("node_modules/\n.venv/\n")
+        subprocess.run(["git", "-C", str(root), "rm", "-r", "-q", "--cached", "node_modules", ".venv"], check=True)
+        self.commit(root, "ignore the dependencies")
+        rc, out = trace(root, "check")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("LOST LINES", out)
+        rc, out = trace(root, "lock")
+        self.assertEqual(rc, 0, out)
+
+    def test_a_test_file_under_a_dependency_folder_is_no_acceptance_test(self):
+        # paths as git prints them, from the repository's top, whatever the project's folder or its case
+        looks_like_test = load_trace().looks_like_test
+        for path in ("tests/t.py", "App/tests/t.py", "docs/demo-app/tests/t.py", "src/login.test.ts"):
+            self.assertTrue(looks_like_test(path), path)
+        for path in ("node_modules/pkg/index.test.js", "web/node_modules/@scope/pkg/tests/a.js",
+                     ".venv/lib/pkg/tests/test_io.py", "venv/lib/pkg/tests/test_x.py", "src/login.ts"):
+            self.assertFalse(looks_like_test(path), path)
+
+    def test_only_a_dependency_folder_inside_the_project_leaves_a_test_out(self):
+        # a project can sit in a folder named like one (venv/my-app): git prints its paths from the repository's top,
+        # in the case the index holds; a path outside the project is looked at whole
+        looks_like_test = load_trace().looks_like_test
+        for path in ("venv/my-app/tests/t.py", "Venv/My-App/tests/t.py", "tests/t.py"):
+            self.assertTrue(looks_like_test(path, "venv/my-app/"), path)
+        for path in ("venv/my-app/node_modules/pkg/index.test.js", "Venv/My-App/.venv/lib/tests/test_io.py",
+                     "node_modules/pkg/index.test.js"):
+            self.assertFalse(looks_like_test(path, "venv/my-app/"), path)
+
+    @unittest.skipIf(shutil.which("git") is None, "needs git")
+    def test_lock_guards_a_project_in_a_folder_of_its_repository(self):
+        # the locked tests of a project in a folder of its repository, even one named like a dependency folder, stay
+        # guarded, and the tests of its packages or of packages at the top do not count, whatever diff.relative says.
+        # Each case failed once: a monorepo project, one in venv/ (review of #1), and one that is venv/ itself with
+        # diff.relative, whose own venv/ lost its name in git's paths (second review of #1)
+        for folder, relative in (("docs/demo-app", "false"), ("venv/demo-app", "false"), ("venv", "true")):
+            with self.subTest(folder=folder, diff_relative=relative):
+                top = pathlib.Path(tempfile.mkdtemp())
+                root = top / folder
+                root.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(project({"tests/t.py": "# FR-1 FR-2 FR-3 NFR-1\nassert 1 + 1 == 2\n", "README.md": PASS,
+                                         "node_modules/pkg/index.test.js": "it('adds', () => {})\n",
+                                         "venv/lib/pkg/tests/test_io.py": "assert True\n"})), str(root))
+                (top / "node_modules" / "pkg").mkdir(parents=True)
+                (top / "node_modules" / "pkg" / "index.test.js").write_text("it('adds', () => {})\n")
+                subprocess.run(["git", "-C", str(top), "init", "-q"], check=True)
+                subprocess.run(["git", "-C", str(top), "config", "diff.relative", relative], check=True)
+                self.commit(root, "tests")
+                self.assertEqual(trace(root, "lock")[0], 0)
+                for package in (top / "node_modules" / "pkg" / "index.test.js",
+                                root / "node_modules" / "pkg" / "index.test.js",
+                                root / "venv" / "lib" / "pkg" / "tests" / "test_io.py"):
+                    package.write_text("")
+                self.commit(root, "update the packages")
+                rc, out = trace(root, "check")
+                self.assertEqual(rc, 0, out)
+                rc, out = trace(root, "lock")
+                self.assertEqual(rc, 0, out)
+                (root / "tests" / "t.py").write_text("# FR-1 FR-2 FR-3 NFR-1\n")
+                self.commit(root, "weaker")
+                rc, out = trace(root, "check")
+                self.assertEqual(rc, 1, out)
+                self.assertIn("tests/t.py (-1 lines)", out)
+                rc, out = trace(root, "lock")
+                self.assertEqual(rc, 1, out)
+                self.assertIn("Not locked", out)
 
     @unittest.skipIf(shutil.which("git") is None, "needs git")
     def test_lock_accept_records_a_change_the_user_agreed_to(self):

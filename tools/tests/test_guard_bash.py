@@ -175,9 +175,11 @@ class KeywordTest(unittest.TestCase):
 class ScriptTest(unittest.TestCase):
     def run_hook(self, payload, **env):
         full = {**os.environ, "GUARD_MODE": "regex", **env}
-        p = subprocess.run([sys.executable, str(SCRIPTS / "guard_bash.py")], input=payload if isinstance(payload, str) else json.dumps(payload),
-                           capture_output=True, text=True, env=full)
-        return p.returncode, p.stdout
+        text = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
+        # bytes, as Copilot writes them: UTF-8 whatever the system code page
+        p = subprocess.run([sys.executable, str(SCRIPTS / "guard_bash.py")], input=text.encode("utf-8"),
+                           capture_output=True, env=full)
+        return p.returncode, p.stdout.decode("utf-8")
 
     def test_deny_is_printed_in_both_hook_shapes(self):
         rc, out = self.run_hook({"toolName": "bash", "toolArgs": {"command": "rm -rf /"}})
@@ -193,6 +195,15 @@ class ScriptTest(unittest.TestCase):
         self.assertEqual(self.run_hook({"toolName": "view", "toolArgs": {"path": "/etc/passwd"}}), (0, ""))
         self.assertEqual(self.run_hook("not json"), (0, ""))
         self.assertEqual(self.run_hook({"toolName": "bash", "toolArgs": {"command": "rm -rf /"}}, GUARD_MODE="off"), (0, ""))
+
+    def test_a_command_with_non_ascii_text_is_judged_whatever_the_code_page(self):
+        # Python on Windows reads a pipe in the system code page (cp1252 here): a command holding ❯, copied from test
+        # output, made the hook fail, and Copilot denied that safe command (3 times in one workshop, 8 Dec 2026)
+        cp1252 = {"PYTHONIOENCODING": "cp1252:surrogateescape"}
+        self.assertEqual(self.run_hook({"toolName": "bash", "toolArgs": {"command": "grep -n '❯' test-output.txt"}},
+                                       **cp1252), (0, ""))
+        rc, out = self.run_hook({"toolName": "bash", "toolArgs": {"command": "rm -rf / # café ❯"}}, **cp1252)
+        self.assertEqual((rc, json.loads(out)["permissionDecision"]), (0, "deny"))
 
     def test_vs_code_local_payload_shape_is_understood(self):
         rc, out = self.run_hook({"tool_name": "bash", "tool_input": {"command": "git push --force origin main"}})

@@ -24,6 +24,20 @@ for someone who installed them.
   wrote the file in one pass named fewer (0.902 against 0.952 on 63 such pull requests) at 1.27 to 1.38 credits, as
   did every shorter text tried that kept the review inside the skill. The skill is the 75 words that were measured,
   plus the line on `py -3` for Windows.
+- `frugal`: on Windows the shell guard no longer fails on a command that holds a character outside the system code
+  page, such as `❯` copied from test output. Python read the hook's input in that code page and the guard failed, so
+  Copilot denied the safe command ("hook errored"): 3 times for one participant of a workshop on 8 Dec 2026. The
+  guard now reads its input as UTF-8, as Copilot writes it.
+- `frugal`, `frugal-gate` and `frugal-extras`: the trace gate and the stop-check hook of `/correct` read their input
+  as UTF-8 too. On Windows a project folder with a letter such as `é` became a folder that does not exist, and the
+  chat could stop without a check. Not seen at the workshop; found while fixing the guard.
+- `frugal` and `frugal-gate`: `trace.py lock` and its check of the locked tests leave out the test files in the
+  project's dependency folders, which `trace.py check` never reads: `node_modules`, `.venv`, `venv` and `.tox`. A workshop
+  project that committed `node_modules` and ignored it later was told its acceptance tests had lost lines, and the
+  agent moved the lock with `--accept`.
+- `frugal-extras`: `doc-to-md` asks uvx for Python 3.11 to 3.13 unless `UV_PYTHON` names another. uv took the first
+  Python it found, and MarkItDown does not install on 3.15, or on 3.14 on an Intel Mac or a Mac before macOS 14
+  (`onnxruntime` has no wheel for them): the conversion failed 5 times for 4 participants of the workshop.
 - `frugal` and `frugal-gate`: `trace.py check` also lists, without failing, the IDs in the code that are out of
   date: a requirement ID the PRD does not have, and an ADR that `docs/adr/` does not have or marks superseded,
   rejected or deprecated. It reads a requirement ID only as the PRD writes it with a requirement prefix, such as
