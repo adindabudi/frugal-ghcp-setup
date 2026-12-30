@@ -5,6 +5,15 @@ for someone who installed them.
 
 ## Unreleased
 
+- `frugal` and `frugal-gate`: `trace.py` and `change.py` read a `features/` folder as code when an app's source folder
+  (`src`, `app` or `lib`) is in its path, as in a feature-sliced app's `src/features/<name>/`. A `features/` folder
+  without one still holds BDD tests, and a Gherkin `.feature` file is a test wherever it is. In a workshop test run on
+  30 Dec 2026 the app's screens sat there: `check` reported 4 texts they show as not in the build from its first
+  report to the end of the run, 70 minutes later, and the milestone stopped as not done; `lock` guarded the app's code
+  as acceptance tests, so the agent put back dead code it had removed; and `change.py` would take a fix there for a
+  changed test. The list of out-of-date IDs in the code now reads that code too. `lock` reads a path's folders from
+  the project's top, as `check` does, so a project in a folder named `app/` keeps its BDD tests guarded.
+
 ## 0.2.0 - 2026-12-30
 
 - Releases come in channels, as Copilot CLI's own do. The install command now gives the **stable** channel: the latest

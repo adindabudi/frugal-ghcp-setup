@@ -120,7 +120,10 @@ WAIVER_WORDS = r"deferred|descoped|manual|waived"
 PRD_CANDIDATES = ("docs/PRD.md", "PRD.md", "docs/prd.md", "docs/FSD.md", "FSD.md", "docs/requirements.md", "docs/spec.md")
 PRD_NAME = re.compile(r"(prd|fsd|srs|spec|requirement)", re.I)
 SKIP_DIRS = {".git", "node_modules", "target", "__pycache__", ".venv", "venv", "dist", "build", ".github", "docs", ".pytest_cache"}
-TEST_DIRS = {"test", "tests", "spec", "specs", "__tests__", "e2e", "features", "acceptance"}
+TEST_DIRS = {"test", "tests", "spec", "specs", "__tests__", "e2e", "acceptance"}
+# features/ holds BDD tests (Gherkin .feature files and their steps), but a feature-sliced app keeps its screens in
+# src/features/<name>/: with an app's source folder in the path, features/ holds code
+BDD_DIR, APP_DIRS = "features", {"src", "app", "lib"}
 TEST_NAME = re.compile(r"(^test_.*|.*_test\.\w+|.*\.test\.\w+|.*\.spec\.\w+|.*Tests?\.(java|cs|kt)|.*_spec\.rb)$")
 SOURCE_EXT = {".py", ".rs", ".go", ".js", ".mjs", ".ts", ".tsx", ".jsx", ".java", ".kt", ".cs", ".rb", ".php", ".sh", ".bats",
               ".feature", ".c", ".cpp", ".swift", ".scala"}
@@ -947,7 +950,7 @@ class Build:
                 except OSError:
                     continue
                 total += len(text)
-                if any(p in TEST_DIRS for p in rel) or TEST_NAME.match(name):
+                if in_test_dir(rel, name) or TEST_NAME.match(name):
                     tests.append(squash(text))
                 else:
                     self.files += 1
@@ -1012,7 +1015,8 @@ def code_files(root):
                              and build_folder(rel + (d,), left_out))
         for name in sorted(filenames):
             path = pathlib.Path(dirpath) / name
-            if total > BUILD_MAX_TOTAL or path.suffix.lower() not in CODE_ID_EXT or TEST_NAME.match(name):
+            if (total > BUILD_MAX_TOTAL or path.suffix.lower() not in CODE_ID_EXT or TEST_NAME.match(name)
+                    or in_test_dir(rel, name)):
                 continue
             try:
                 if path.stat().st_size > BUILD_MAX_FILE:
@@ -1407,14 +1411,14 @@ def diff_numstat(root, *revs):
 
 def looks_like_test(rel, prefix=""):
     """A path, as git prints it from the repository's top, that check could read as a test file (is_test_file without
-    reading it); one under a dependency folder of the project, such as node_modules, is not. The folders are looked
-    for below prefix (git_prefix), which is compared without case: the index can hold a folder's old case after a
-    rename on Windows or macOS. A path outside the project is looked at whole."""
-    parts = pathlib.PurePosixPath(rel).parts
+    reading it); one under a dependency folder of the project, such as node_modules, is not. Its folders are looked
+    at below prefix (git_prefix), as is_test_file sees them from the project's top, so a project in a folder named
+    app/ keeps its features/ tests. The prefix is compared without case: the index can hold a folder's old case after
+    a rename on Windows or macOS. A path outside the project is looked at whole."""
     inside = rel[len(prefix):] if prefix and rel[:len(prefix)].lower() == prefix.lower() else rel
-    return pathlib.PurePosixPath(rel).suffix in SOURCE_EXT and not any(
-        p in DEPENDENCY_DIRS for p in pathlib.PurePosixPath(inside).parts[:-1]) and (
-        any(p in TEST_DIRS for p in parts[:-1]) or bool(TEST_NAME.match(parts[-1])))
+    parts = pathlib.PurePosixPath(inside).parts
+    return pathlib.PurePosixPath(rel).suffix in SOURCE_EXT and not any(p in DEPENDENCY_DIRS for p in parts[:-1]) and (
+        in_test_dir(parts[:-1], parts[-1]) or bool(TEST_NAME.match(parts[-1])))
 
 
 def lost_test_lines(numstat, prefix=""):
@@ -1714,11 +1718,18 @@ def mention_regex(prefixes):
     return re.compile(r"(?<![A-Za-z])(%s)[-_ ]?%s" % (alternatives, NUMBER), re.I)
 
 
+def in_test_dir(folders, name):
+    """Whether a file named name, in these folders from the project's top, is a test by where it is: under a test
+    folder, or under features/ when it is a Gherkin .feature file or no app source folder is in its path."""
+    return bool(TEST_DIRS.intersection(folders)) or BDD_DIR in folders and (
+        name.endswith(".feature") or not APP_DIRS.intersection(folders))
+
+
 def is_test_file(path, root):
     rel = path.relative_to(root)
     if path.suffix not in SOURCE_EXT:
         return False
-    if any(p in TEST_DIRS for p in rel.parts[:-1]) or TEST_NAME.match(path.name):
+    if in_test_dir(rel.parts[:-1], path.name) or TEST_NAME.match(path.name):
         return True
     if path.suffix == ".rs":
         return "#[cfg(test)]" in path.read_text(encoding="utf-8", errors="replace")

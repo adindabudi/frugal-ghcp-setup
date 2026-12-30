@@ -102,6 +102,17 @@ class ChangeGateTest(unittest.TestCase):
         self.assertIn("change check: clean", out)
         self.assertNotIn("pycache", out)
 
+    def test_code_in_an_app_features_folder_needs_a_test_like_any_code(self):
+        # a feature-sliced app keeps its code in src/features/<name>/; read as BDD's features/ folder, a fix there
+        # counted as a changed test, so the check let it through with no test (workshop test run, 30 Dec 2026)
+        root = self.repo()
+        run(root, "start", "add a total")
+        write(root, {"src/features/quiz/total.py": "def total(a, b):\n    return a + b\n"})
+        rc, out = run(root, "check")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("NO TEST CHANGED: code changed (src/features/quiz/total.py)", out)
+        self.assertIn("1 code, 0 test", out)
+
     def test_a_note_lets_a_refactor_without_a_new_test_through(self):
         root = self.repo()
         run(root, "start", "rename the arguments")
@@ -470,6 +481,15 @@ class TestNamesTest(unittest.TestCase):
         self.assertFalse(change.code_file(".github/workflows/ci.yml"))
         self.assertTrue(change.junk("tests/__pycache__/test_a.cpython-313.pyc"))
         self.assertFalse(change.junk("src/app.py"))
+
+    def test_a_features_folder_is_code_in_an_app_and_tests_in_bdd(self):
+        for rel in ("src/features/quiz/total.py", "app/features/quiz/views.py", "lib/features/quiz/quiz.rb",
+                    "packages/features/src/flags.ts"):
+            self.assertTrue(change.code_file(rel), rel)
+            self.assertFalse(change.test_side(rel), rel)
+        for rel in ("features/steps/total_steps.py", "features/total.feature", "src/features/total.feature",
+                    "src/features/quiz/total.test.ts", "src/features/quiz/tests/total.py", "features/fixtures/a.json"):
+            self.assertTrue(change.test_side(rel), rel)
 
 
 if __name__ == "__main__":

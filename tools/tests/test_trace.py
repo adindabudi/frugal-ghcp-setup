@@ -1003,6 +1003,112 @@ class SpecTextTest(unittest.TestCase):
         self.assertEqual(t.fragments("Ledger report YYYY-MM"), ["Ledger report"])
 
 
+# Each path is a test, or code, for one reason only, so that every part of the folder rule is held by a case.
+TEST_PATHS = ("tests/t.py", "test/t.py", "spec/calc.rb", "specs/calc.rb", "__tests__/total.js", "e2e/flow.ts",
+              "acceptance/t.py", "src/test/java/Calc.java", "features/steps/quiz_steps.py", "features/support/env.rb",
+              "features/quiz.feature", "web/src/features/quiz.feature", "web/src/features/quiz/Quiz.test.tsx",
+              "web/src/features/quiz/__tests__/total.ts", "app/features/quiz/tests/views.py")
+CODE_PATHS = ("web/src/features/quiz/Quiz.tsx", "app/features/quiz/views.py", "lib/features/quiz/quiz.rb",
+              "packages/features/src/flags.ts", "web/src/features/steps/next.ts", "src/app.py")
+
+
+def load_change():
+    import importlib.util
+    path = ROOT / "optional" / "sdd" / ".github" / "skills" / "change" / "change.py"
+    spec = importlib.util.spec_from_file_location("change_under_test", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class FeatureFolderTest(unittest.TestCase):
+    """features/ holds BDD tests (Gherkin .feature files and their steps), but a feature-sliced app keeps its screens
+    in src/features/<name>/. Read as tests there (a workshop test run, 30 Dec 2026), check found 4 texts those screens
+    show "not in the build", an ID in a comment there would count as a test, and lock guarded the app's code as
+    acceptance tests, so the agent put back dead code it had removed. change.py read them the same way, so /fix-bug
+    took a code fix there for a test."""
+
+    def test_every_reader_of_a_path_says_test_or_code_alike(self):
+        t, change = load_trace(), load_change()
+        root = pathlib.Path(tempfile.mkdtemp())
+        paths = TEST_PATHS + CODE_PATHS
+        for i, rel in enumerate(paths):
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text("[text %02d]\n" % i)
+        build = t.Build(root)
+        read_as_code = {rel for rel, _ in t.code_files(root)}   # where check looks for out-of-date IDs
+        for i, rel in enumerate(paths):
+            test = rel in TEST_PATHS
+            with self.subTest(path=rel):
+                self.assertEqual(t.is_test_file(root / rel, root), test)
+                self.assertEqual(t.looks_like_test(rel), test)
+                # git prints a path from the repository's top: a project in a folder named app/ is read from its own top
+                self.assertEqual(t.looks_like_test("app/" + rel, "app/"), test)
+                self.assertEqual("[text %02d]" % i in build.text, not test)
+                self.assertIn("[text %02d]" % i, build.with_tests)
+                self.assertEqual(rel in read_as_code, not test)
+                self.assertEqual(change.test_side(rel), test)
+                self.assertEqual(change.code_file(rel), not test)
+
+    def test_check_reads_the_screens_of_a_feature_sliced_app_as_the_build(self):
+        rc, out = run(spec_project("", **{"web/src/features/quiz/text.ts": APP}), "check")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("SPEC TEXT", out)
+        app = {"web/src/features/quiz/text.ts": APP + "// FR-4\n"}
+        rc, out = run(spec_project("", tests="# FR-1 FR-2 FR-3 FR-5\n", **app), "check")
+        self.assertEqual(rc, 1)
+        self.assertIn("NO TEST names: FR-4", out)
+        app["web/src/features/quiz/Quiz.test.tsx"] = "// FR-4\n"
+        rc, out = run(spec_project("", tests="# FR-1 FR-2 FR-3 FR-5\n", **app), "check")
+        self.assertEqual(rc, 0, out)
+
+    def test_check_still_reads_a_bdd_features_folder_as_tests(self):
+        rc, out = run(spec_project(tests="", **{"features/steps/quiz_steps.py": ALL_TESTS}), "check")
+        self.assertEqual(rc, 0, out)
+        rc, out = run(spec_project(tests="", **{"web/src/features/quiz.feature": "@FR-1 @FR-2 @FR-3 @FR-4 @FR-5\n"}),
+                      "check")
+        self.assertEqual(rc, 0, out)
+        app = APP.replace('  "failed": "We could not sign you in. Try again.",\n', "")
+        steps = 'then("We could not sign you in. Try again.")\n'
+        rc, out = run(spec_project(app, **{"features/steps/quiz_steps.py": steps}), "check")
+        self.assertEqual(rc, 1)
+        self.assertIn('SPEC TEXT NOT IN THE BUILD: FR-1 "We could not sign you in. Try again."', out)
+
+    @staticmethod
+    def commit(root, message):
+        subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(root), "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", message],
+                       check=True)
+
+    @unittest.skipIf(shutil.which("git") is None, "needs git")
+    def test_lock_guards_bdd_steps_but_not_the_code_of_an_app_features_folder(self):
+        # at the repository's top, and in a folder named like an app's source folder, which git puts in every path
+        for folder in ("", "app"):
+            with self.subTest(folder=folder):
+                files = {"features/steps/quiz_steps.py": "# FR-1 FR-2 FR-3 NFR-1\nassert True\n",
+                         "web/src/features/quiz/api.ts": "export const a = 1;\nexport const b = 2;\n", "README.md": PASS}
+                if folder:
+                    top = pathlib.Path(tempfile.mkdtemp())
+                    root = top / folder
+                    shutil.move(str(project(files)), str(root))
+                else:
+                    top = root = project(files)
+                subprocess.run(["git", "-C", str(top), "init", "-q"], check=True)
+                self.commit(root, "tests")
+                self.assertEqual(trace(root, "lock")[0], 0)
+                (root / "web" / "src" / "features" / "quiz" / "api.ts").write_text("export const a = 1;\n")
+                self.commit(root, "remove dead code")
+                rc, out = trace(root, "check")
+                self.assertEqual(rc, 0, out)
+                self.assertNotIn("LOST LINES", out)
+                self.assertEqual(trace(root, "lock")[0], 0)
+                (root / "features" / "steps" / "quiz_steps.py").write_text("# FR-1 FR-2 FR-3 NFR-1\n")
+                self.commit(root, "weaker")
+                rc, out = trace(root, "check")
+                self.assertEqual(rc, 1, out)
+                self.assertIn("features/steps/quiz_steps.py (-1 lines)", out)
+
+
 class QuotedTextTest(unittest.TestCase):
     """PRDs often write an exact text as a quoted string in backticks: `"Hapus pesan ini?"`. Before 20 Nov 2026 the
     quotes stayed in the value, so a test with 'Hapus pesan ini?' was reported as not using it, and the build check
