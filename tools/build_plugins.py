@@ -4,13 +4,18 @@
     build_plugins.py            write plugins/ and .github/plugin/marketplace.json
     build_plugins.py --check    exit 1 when they differ from what the add-ons produce (CI runs this)
 
+The version is the latest stable release (VERSION). On main the catalog serves the stable channel: each plugin comes
+from the tag of that release (a git-subdir source at ref v<VERSION>), so a change on main reaches users only through
+a release. On a prerelease or nightly branch, .github/plugin/channel.json names the channel and its version, and the
+catalog serves the plugins in that branch. tools/release.py writes VERSION and channel.json; see CONTRIBUTING.md.
+
 optional/ and .github/copilot-instructions.md stay the single source; nothing under plugins/ is edited by hand.
 frugal holds the core rules, the Frugal agent, the sdd skills and the guard-bash hook, and runs no command a
 repository wrote. frugal-gate holds the trace-gate stop hook alone: it runs the project's test command and docs
 examples, so it is enabled per project, never as part of frugal. frugal-extras holds the extras. Installing a plugin
 is the opt-in, so a plugin with hooks turns them on:
 
-    copilot plugin marketplace add <owner>/<repo>            or the path of a local clone
+    copilot plugin marketplace add <owner>/<repo>            the stable channel; #prerelease, #nightly or #v<X.Y.Z>
     copilot plugin install frugal@frugal-ghcp-setup
 
 Layout of one plugin (Agent Plugins 1.0): plugin.json, skills/ and scripts/ are portable; what only Copilot reads
@@ -30,8 +35,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import frugal_models  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-VERSION = "0.1.2"
+REPO = "adindabudi/frugal-ghcp-setup"  # where the stable catalog fetches each plugin from; a fork names its own
 MARKETPLACE = "frugal-ghcp-setup"
+VERSION_FILE = "VERSION"
+CHANNEL_FILE = ".github/plugin/channel.json"
 SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 PLUGIN_ROOT = "${PLUGIN_ROOT}"
 SDD = "optional/sdd/.github/skills/"
@@ -68,6 +75,20 @@ PLUGINS = [
 ]
 
 SKILL_PATH = re.compile(r"\.github/skills/([\w-]+)/")
+
+
+def read_version(root=ROOT):
+    """The version of the latest stable release, from VERSION (tools/release.py writes it)."""
+    return (pathlib.Path(root) / VERSION_FILE).read_text(encoding="utf-8").strip()
+
+
+def read_channel(root=ROOT):
+    """{"channel", "version", "commit"} on a prerelease or nightly branch (tools/release.py writes it); None on main."""
+    path = pathlib.Path(root) / CHANNEL_FILE
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
+VERSION = read_version()
 
 
 def adapt_skill(text):
@@ -126,9 +147,9 @@ def hook_config(root, spec):
     return merged
 
 
-def build_plugin(root, out, spec):
+def build_plugin(root, out, spec, version):
     dest = out / "plugins" / spec["name"]
-    write_json(dest / "plugin.json", {"$schema": SCHEMA, "name": spec["name"], "version": VERSION,
+    write_json(dest / "plugin.json", {"$schema": SCHEMA, "name": spec["name"], "version": version,
                                       "description": spec["description"], "keywords": spec["keywords"]})
     if spec["name"] == "frugal":
         write(dest / "com.github.copilot" / "rules" / "frugal.mdc", core_rule(root))
@@ -142,19 +163,32 @@ def build_plugin(root, out, spec):
         write_json(dest / "com.github.copilot" / "hooks" / "hooks.json", hook_config(root, spec))
 
 
-def build(root=ROOT, out=None):
+def plugin_source(name, version, channel, repo):
+    """A prerelease or nightly branch serves its own plugins/; main serves the plugin as its release tagged it."""
+    if channel:
+        return "./plugins/" + name
+    return {"source": "git-subdir", "url": repo, "ref": "v" + version, "path": "plugins/" + name}
+
+
+def build(root=ROOT, out=None, repo=REPO):
+    root = pathlib.Path(root)
     out = pathlib.Path(out or root)
+    channel = read_channel(root)
+    version = channel["version"] if channel else read_version(root)
     if (out / "plugins").exists():
         shutil.rmtree(out / "plugins")
     for spec in PLUGINS:
-        build_plugin(pathlib.Path(root), out, spec)
+        build_plugin(root, out, spec, version)
+    about = ("Plugins for building from a spec with few Copilot credits. Start with frugal; each plugin says what it "
+             "adds and how far it is measured.")
+    if channel:
+        about += " This is the %s channel, built from %s." % (channel["channel"], channel["commit"][:12])
     write_json(out / ".github" / "plugin" / "marketplace.json", {
         "name": MARKETPLACE,
         "owner": {"name": MARKETPLACE},
-        "metadata": {"description": "Plugins for building from a spec with few Copilot credits. Start with frugal; each "
-                                    "plugin says what it adds and how far it is measured.", "version": VERSION},
-        "plugins": [{"name": s["name"], "description": s["description"], "version": VERSION, "source": "./plugins/" + s["name"]}
-                    for s in PLUGINS]})
+        "metadata": {"description": about, "version": version},
+        "plugins": [{"name": s["name"], "description": s["description"], "version": version,
+                     "source": plugin_source(s["name"], version, channel, repo)} for s in PLUGINS]})
 
 
 def snapshot(base):
@@ -178,9 +212,9 @@ def unsafe_entries(root=ROOT):
     return found
 
 
-def differences(root=ROOT):
+def differences(root=ROOT, repo=REPO):
     with tempfile.TemporaryDirectory() as tmp:
-        build(root, tmp)
+        build(root, tmp, repo)
         want, have = snapshot(tmp), snapshot(root)
     return sorted(["missing " + p for p in want.keys() - have.keys()] + ["unexpected " + p for p in have.keys() - want.keys()]
                   + ["changed " + p for p in want.keys() & have.keys() if want[p] != have[p]])
@@ -189,15 +223,16 @@ def differences(root=ROOT):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true", help="fail when plugins/ is not what the add-ons produce")
+    ap.add_argument("--repo", default=REPO, help="the repository the stable catalog fetches the plugins from")
     args = ap.parse_args(argv)
     if args.check:
-        problems = differences() + unsafe_entries()
+        problems = differences(ROOT, args.repo) + unsafe_entries()
         for problem in problems:
             print(problem, file=sys.stderr)
         if problems:
             print("run: python3 tools/build_plugins.py", file=sys.stderr)
         return 1 if problems else 0
-    build()
+    build(ROOT, None, args.repo)
     print("wrote %d plugins and .github/plugin/marketplace.json" % len(PLUGINS))
     return 0
 

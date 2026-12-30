@@ -1,10 +1,16 @@
 # Changelog
 
-The plugins in `plugins/` share one version (`VERSION` in `tools/build_plugins.py`). Each entry says what changed for
-someone who installed them.
+The plugins in `plugins/` share one version (`VERSION`), released with `tools/release.py`. Each entry says what changed
+for someone who installed them.
 
 ## Unreleased
 
+- Releases come in channels, as Copilot CLI's own do. The install command now gives the **stable** channel: the latest
+  release, which changes only when a new version is released, where it used to follow every change on `main`.
+  `#prerelease` gives release candidates (`X.Y.Z-rc.N`), `#nightly` the night's `main` when its tests pass
+  (`X.Y.Z-nightly.YYYYMMDDHHMM`), and `#vX.Y.Z` one version for good. The plugins keep their names in every channel.
+  Each release has its notes on GitHub's releases page, and the guide follows the latest stable release. The guide's
+  Install page has the commands, under Channels and updates.
 - `frugal`: a fourth always-on rule for code comments. A comment says only what the code cannot: the requirement,
   user story or ADR it serves and why, in a few plain words, so a later chat finds the code by the ID. The agent writes
   nothing about the chat and nothing the code already says, keeps other comments, and fixes one its change makes

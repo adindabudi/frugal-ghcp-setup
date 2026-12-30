@@ -1,0 +1,47 @@
+name: release
+
+# A pushed tag becomes a GitHub release: vX.Y.Z is a stable release (marked latest), vX.Y.Z-rc.N a release candidate
+# (marked prerelease). tools/release.py makes the tags; this workflow checks the tagged tree and publishes the notes.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - name: The tag carries the version it names
+        run: python3 tools/release.py verify "$GITHUB_REF_NAME"
+      - name: Stable tags are on main
+        if: ${{ !contains(github.ref_name, '-') }}
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Plugins match the add-ons, skills and docs stay within budget, unit tests pass
+        run: |
+          python3 tools/build_plugins.py --check
+          python3 tools/check_skills.py
+          python3 -m unittest discover -s tools/tests
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/release.py notes "$GITHUB_REF_NAME" > notes.md
+          case "$GITHUB_REF_NAME" in
+            *-*) kind=--prerelease ;;
+            *) kind=--latest ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes-file notes.md "$kind"

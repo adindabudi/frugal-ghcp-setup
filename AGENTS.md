@@ -4,7 +4,8 @@ This repository holds Copilot plugins (rules, skills, hooks) and the tools aroun
 guide's source is in `site/src/`.
 
 - Add-ons live in `optional/<addon>/.github/`. `plugins/` and `.github/plugin/marketplace.json` are built from them,
-  so after an edit run `python3 tools/build_plugins.py`, and never edit the built files by hand.
+  so after an edit run `python3 tools/build_plugins.py`, and never edit the built files by hand. Versions, tags and
+  the prerelease and nightly branches come from `tools/release.py` (CONTRIBUTING.md); never set a version by hand.
 - Before a commit, run `python3 -m unittest discover -s tools/tests`, `python3 tools/build_plugins.py --check` and
   `python3 tools/check_skills.py`, which checks skill and doc budgets, prompt debt, links and paths. Keep personal
   paths and secrets out of tracked files.

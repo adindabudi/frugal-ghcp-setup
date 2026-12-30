@@ -1,0 +1,53 @@
+name: nightly
+
+# The nightly channel (adindabudi/frugal-ghcp-setup#nightly): every night that main changed and its checks pass,
+# tools/release.py builds main as X.Y.Z-nightly.YYYYMMDDHHMM on the nightly branch, which this job force-pushes.
+on:
+  schedule:
+    - cron: "0 19 * * *" # 02:00 WIB
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  nightly:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - name: Is there anything new on main?
+        id: changed
+        run: |
+          git fetch --no-tags origin nightly:refs/remotes/origin/nightly || true
+          built=$(python3 tools/release.py built-from origin/nightly 2>/dev/null || true)
+          if [ "$built" = "$(git rev-parse HEAD)" ]; then
+            echo "The nightly is already main at $built."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Plugins match the add-ons, skills and docs stay within budget, unit tests pass
+        if: steps.changed.outputs.build == 'true'
+        run: |
+          python3 tools/build_plugins.py --check
+          python3 tools/check_skills.py
+          python3 -m unittest discover -s tools/tests
+      - name: Build and publish the nightly branch
+        if: steps.changed.outputs.build == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 tools/release.py nightly --no-checks
+          git push --force origin nightly

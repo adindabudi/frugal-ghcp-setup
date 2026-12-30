@@ -11,6 +11,9 @@
 | The VS Code install link opens nothing | VS Code is not the browser's handler for `vscode:` links | Follow the steps by hand on [Install](install.md) |
 | On Windows, `python3` says Python was not found | Windows maps `python3` to a Microsoft Store shortcut | If Python is installed, nothing: the skills use `py -3`. If not, run `winget install Python.Python.3.12` |
 | A check prints `is a network or WSL folder` | The project was opened from Windows through `\\wsl.localhost` | Open the project with VS Code's WSL extension |
+| `copilot plugin list` shows the old version after an update | The marketplace's catalog is kept until it is fetched again | Run `copilot plugin marketplace update frugal-ghcp-setup`, then `copilot plugin update --all` |
+| `Marketplace "frugal-ghcp-setup" already registered` when you add a channel | Copilot CLI holds one channel at a time | Remove the one you have with `copilot plugin marketplace remove frugal-ghcp-setup --force`, then add the other ([Channels and updates](install.md#channels-and-updates)) |
+| A skill or step in this guide is not in your install | The guide follows the latest stable release, and your install is older | Update, or check your channel: [Channels and updates](install.md#channels-and-updates) |
 
 ## Chats and cost
 

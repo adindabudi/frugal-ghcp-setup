@@ -1,10 +1,10 @@
 name: pages
 
-# Builds the guide (site/, mdBook) and publishes it to GitHub Pages.
+# Builds the guide (site/, mdBook) and publishes it to GitHub Pages from a stable release tag, so the guide describes
+# what the default install gives. To publish again, run it by hand and pick the tag under "Use workflow from".
 on:
   push:
-    branches: [main]
-    paths: ["site/**", ".github/workflows/pages.yml"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   workflow_dispatch:
 
 permissions:
@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ github.ref_type == 'tag' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

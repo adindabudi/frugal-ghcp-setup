@@ -13,17 +13,17 @@ copilot plugin marketplace add adindabudi/frugal-ghcp-setup
 copilot plugin install frugal@frugal-ghcp-setup
 ```
 
-**From a clone** (offline, or a fork):
+**From a clone** (offline, or a fork): `copilot plugin marketplace add ~/frugal-ghcp-setup` gives the stable channel, like the commands above, and fetches the release from GitHub. To use the clone's own files, check out a release (`main` holds work that is not released yet) and install the plugin's folder:
 
 ```bash
 git clone https://github.com/adindabudi/frugal-ghcp-setup ~/frugal-ghcp-setup
-copilot plugin marketplace add ~/frugal-ghcp-setup
-copilot plugin install frugal@frugal-ghcp-setup
+cd ~/frugal-ghcp-setup && git checkout "$(git describe --tags --abbrev=0)"
+copilot plugin install ~/frugal-ghcp-setup/plugins/frugal
 ```
 
-In VS Code, run **Chat: Install Plugin from Source** and choose the clone's `plugins/frugal` folder.
+Copilot CLI warns that installs from a folder are deprecated; `copilot --plugin-dir ~/frugal-ghcp-setup/plugins/frugal` loads the folder for one session instead. In VS Code, run **Chat: Install Plugin from Source** and choose the clone's `plugins/frugal` folder.
 
-The commands were tested with Copilot CLI 1.0.105. The VS Code steps follow the VS Code documentation.
+The commands here and under [Channels and updates](#channels-and-updates) were tested with Copilot CLI 1.0.121 and 1.0.125. The VS Code steps follow the VS Code documentation.
 
 > [!TIP]
 > In WSL (Windows Subsystem for Linux), open the project with VS Code's WSL extension and use Linux paths. Opened through the `\\wsl.localhost` share, the scripts and hooks run slowly, and the checks that run your tests do not start.
@@ -80,11 +80,48 @@ python3 ~/frugal-ghcp-setup/tools/frugal_init.py --use core,sdd,extras,guard --v
 
 `--dry-run` shows the changes first. `--done` adds four lines on when work counts as done to `.github/copilot-instructions.md` (about 130 tokens a request). `sdd` also installs the `trace-gate` stop hook, the same hook the `frugal-gate` plugin adds; `--no-gate` leaves it out. Use one route per project: plugins or files.
 
-## Update or remove
+## Channels and updates
+
+Step 1 installs the **stable** channel: the latest release, which changes only when a new version is released. As with Copilot CLI itself, there are other channels, and you choose one with `#` after the repository's name:
+
+| Channel | Marketplace to add | Version, for example | It changes |
+| --- | --- | --- | --- |
+| Stable | `adindabudi/frugal-ghcp-setup` | `0.2.0` | At each release |
+| Prerelease | `adindabudi/frugal-ghcp-setup#prerelease` | `0.3.0-rc.1` | When a release candidate is cut, before it becomes stable |
+| Nightly | `adindabudi/frugal-ghcp-setup#nightly` | `0.3.0-nightly.202612311900` | Each night that `main` changed and its tests passed |
+| One version | `adindabudi/frugal-ghcp-setup#v0.1.2` | `0.1.2` | Never: for a workshop or a team that must not drift |
+
+Every channel's marketplace is named `frugal-ghcp-setup`, so the plugins keep their names (`frugal@frugal-ghcp-setup`) and a project's settings (step 4) work with any channel. Copilot CLI holds one channel at a time. To switch, remove the marketplace and add the other one:
 
 ```bash
-copilot plugin update frugal@frugal-ghcp-setup      # or: copilot plugin update --all
-copilot plugin uninstall frugal@frugal-ghcp-setup
+copilot plugin marketplace remove frugal-ghcp-setup --force   # also uninstalls its plugins
+copilot plugin marketplace add adindabudi/frugal-ghcp-setup#nightly
+copilot plugin install frugal@frugal-ghcp-setup
 ```
 
-In VS Code, both are in **Chat: Open Customizations**, under **Plugins**.
+In VS Code, remove the marketplace in **Chat: Open Customizations**, add the one you want to `chat.plugins.marketplaces` in your settings, for example `"chat.plugins.marketplaces": ["adindabudi/frugal-ghcp-setup#nightly"]`, and install `frugal` from **Browse**.
+
+To update within your channel:
+
+```bash
+copilot plugin marketplace update frugal-ghcp-setup   # fetch the channel's latest catalog
+copilot plugin update --all
+copilot plugin list                                   # the version you have
+```
+
+`/plugin` in Copilot CLI also shows when a newer version is available. To update at the start of every session instead, add the stable marketplace to `~/.copilot/settings.json` with `autoUpdate`:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "frugal-ghcp-setup": {
+      "source": { "source": "github", "repo": "adindabudi/frugal-ghcp-setup" },
+      "autoUpdate": true
+    }
+  }
+}
+```
+
+In VS Code, run **Chat: Update Plugins**, or turn on `extensions.autoUpdate` to update plugins by themselves. What each release changed is on the [releases page](https://github.com/adindabudi/frugal-ghcp-setup/releases) and in `CHANGELOG.md`. This guide follows the latest stable release.
+
+To remove a plugin, run `copilot plugin uninstall frugal@frugal-ghcp-setup`; in VS Code, it is under **Plugins** in **Chat: Open Customizations**.

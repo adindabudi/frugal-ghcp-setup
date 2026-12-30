@@ -54,7 +54,7 @@ class PluginShapeTest(unittest.TestCase):
             self.assertEqual(manifest["$schema"], build_plugins.SCHEMA)
             self.assertRegex(name, NAME)
             self.assertTrue(len(name) <= 64 and "--" not in name and ".." not in name, name)
-            self.assertRegex(manifest["version"], r"^\d+\.\d+\.\d+$")
+            self.assertRegex(manifest["version"], r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$")
             self.assertTrue(manifest["description"])
             # the manifest schema is closed: anything else would be reported and ignored
             self.assertLessEqual(set(manifest), {"$schema", "name", "version", "description", "keywords"})
@@ -64,12 +64,19 @@ class PluginShapeTest(unittest.TestCase):
         self.assertEqual(market["name"], build_plugins.MARKETPLACE)
         listed = {p["name"]: p for p in market["plugins"]}
         self.assertEqual(sorted(listed), [p.name for p in plugin_dirs()])
+        channel = build_plugins.read_channel(ROOT)
+        version = channel["version"] if channel else build_plugins.read_version(ROOT)
         for plugin in plugin_dirs():
             manifest = json.loads((plugin / "plugin.json").read_text(encoding="utf-8"))
             entry = listed[plugin.name]
-            self.assertEqual(entry["source"], "./plugins/" + plugin.name)
             self.assertEqual((entry["version"], entry["description"]), (manifest["version"], manifest["description"]))
-            self.assertTrue((ROOT / entry["source"]).is_dir())
+            self.assertEqual(entry["version"], version)
+            if channel:  # a prerelease or nightly branch serves the plugins it holds
+                self.assertEqual(entry["source"], "./plugins/" + plugin.name)
+            else:  # main serves the stable channel: each plugin as the latest release tagged it
+                self.assertEqual(entry["source"], {"source": "git-subdir", "url": build_plugins.REPO,
+                                                   "ref": "v" + version, "path": "plugins/" + plugin.name})
+            self.assertTrue((ROOT / "plugins" / plugin.name).is_dir())
 
     def test_every_hook_runs_a_script_the_plugin_ships_in_both_shells(self):
         hook_plugins = [p for p in plugin_dirs() if (p / "com.github.copilot" / "hooks" / "hooks.json").exists()]

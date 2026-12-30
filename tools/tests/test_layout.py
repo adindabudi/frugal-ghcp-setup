@@ -10,9 +10,13 @@ class LayoutTest(unittest.TestCase):
         files = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / ".github").rglob("*")
                        if p.is_file() and "__pycache__" not in p.parts)
         # plugin/marketplace.json only lists the opt-in plugins; Copilot reads nothing from it in this repository.
-        # workflows/pages.yml publishes the guide in site/; Copilot reads nothing from it either.
-        self.assertEqual(files, [".github/copilot-instructions.md", ".github/plugin/marketplace.json",
-                                 ".github/workflows/ci.yml", ".github/workflows/pages.yml"])
+        # plugin/channel.json is only on the prerelease and nightly branches, where tools/release.py names the channel.
+        # workflows/ publish the guide, the releases and the nightly channel; Copilot reads nothing from them either.
+        expected = [".github/copilot-instructions.md", ".github/plugin/marketplace.json", ".github/workflows/ci.yml",
+                    ".github/workflows/nightly.yml", ".github/workflows/pages.yml", ".github/workflows/release.yml"]
+        if (ROOT / ".github" / "plugin" / "channel.json").is_file():
+            expected.append(".github/plugin/channel.json")
+        self.assertEqual(files, sorted(expected))
 
     def test_the_core_instructions_stay_short(self):
         self.assertLess(len((ROOT / ".github" / "copilot-instructions.md").read_text(encoding="utf-8")), 1200)

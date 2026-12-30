@@ -25,6 +25,8 @@ copilot plugin install frugal@frugal-ghcp-setup
 
 You also need git and Python 3.8 or newer. To check the install, open a new chat and type `/`: the skills appear in the list.
 
+This installs the **stable** channel, which changes only when a new version is released. To update, run `copilot plugin marketplace update frugal-ghcp-setup`, then `copilot plugin update --all`. Release candidates (`#prerelease`), nightly builds of `main` (`#nightly`) and fixed versions (`#v<version>`) are on the guide's [Install](https://adindabudi.github.io/frugal-ghcp-setup/install.html#channels-and-updates) page.
+
 ## Use
 
 1. Pick **GPT-6 Luna** (Medium) before the first message of every chat.
@@ -47,6 +49,7 @@ The [guide](https://adindabudi.github.io/frugal-ghcp-setup/) covers the install,
 | --- | --- |
 | `optional/sdd/`, `optional/extras/`, `optional/hooks/` | The source of the skills and hooks; `tools/enable_hooks.py` installs a hook without plugins |
 | `plugins/` | The plugins, built from `optional/` by `tools/build_plugins.py` |
+| `VERSION`, `tools/release.py` | The latest release, and the tool that makes releases and the prerelease and nightly channels ([CONTRIBUTING.md](CONTRIBUTING.md)) |
 | `tools/` | `frugal_init.py`, `frugal_models.py`, `copilot-frugal`, `ghcp_usage.py`, `prompt_lint.py`, and the build and checks |
 | `site/` | The guide (mdBook) |
 
