@@ -5,6 +5,8 @@ for someone who installed them.
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 - Releases come in channels, as Copilot CLI's own do. The install command now gives the **stable** channel: the latest
   release, which changes only when a new version is released, where it used to follow every change on `main`.
   `#prerelease` gives release candidates (`X.Y.Z-rc.N`), `#nightly` the night's `main` when its tests pass
