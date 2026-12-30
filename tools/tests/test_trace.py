@@ -8,6 +8,7 @@ import tempfile
 import shutil
 import time
 import unittest
+import unittest.mock
 import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -448,7 +449,8 @@ class TraceTest(unittest.TestCase):
         for path in ("tests/t.py", "App/tests/t.py", "docs/demo-app/tests/t.py", "src/login.test.ts"):
             self.assertTrue(looks_like_test(path), path)
         for path in ("node_modules/pkg/index.test.js", "web/node_modules/@scope/pkg/tests/a.js",
-                     ".venv/lib/pkg/tests/test_io.py", "venv/lib/pkg/tests/test_x.py", "src/login.ts"):
+                     ".venv/lib/pkg/tests/test_io.py", "venv/lib/pkg/tests/test_x.py", "src/login.ts",
+                     "node_modules/index.test.js"):
             self.assertFalse(looks_like_test(path), path)
 
     def test_only_a_dependency_folder_inside_the_project_leaves_a_test_out(self):
@@ -458,7 +460,7 @@ class TraceTest(unittest.TestCase):
         for path in ("venv/my-app/tests/t.py", "Venv/My-App/tests/t.py", "tests/t.py"):
             self.assertTrue(looks_like_test(path, "venv/my-app/"), path)
         for path in ("venv/my-app/node_modules/pkg/index.test.js", "Venv/My-App/.venv/lib/tests/test_io.py",
-                     "node_modules/pkg/index.test.js"):
+                     "node_modules/pkg/index.test.js", "venv/my-app/node_modules/index.test.js"):
             self.assertFalse(looks_like_test(path, "venv/my-app/"), path)
 
     @unittest.skipIf(shutil.which("git") is None, "needs git")
@@ -1106,7 +1108,98 @@ class FeatureFolderTest(unittest.TestCase):
                 self.commit(root, "weaker")
                 rc, out = trace(root, "check")
                 self.assertEqual(rc, 1, out)
-                self.assertIn("features/steps/quiz_steps.py (-1 lines)", out)
+                self.assertRegex(out, r"(?m)^LOCKED TESTS LOST LINES since [0-9a-f]{12}: (app/)?features/steps/"
+                                      r"quiz_steps\.py \(-1 lines\)$")
+
+
+class BuildScopeTest(unittest.TestCase):
+    """What the text check reads as the build and the coverage reads as tests, held case by case: mutation testing
+    (mutmut 2.5.1, 30 Dec 2026) found these rules with no test that fails when one changes."""
+
+    def files(self, files):
+        root = pathlib.Path(tempfile.mkdtemp())
+        for rel, text in files.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_bytes(text if isinstance(text, bytes) else text.encode("utf-8"))   # exact sizes
+        return root
+
+    def test_the_build_leaves_out_hidden_skipped_and_named_folders(self):
+        t = load_trace()
+        root = self.files({"src/app.ts": "[in]\n", ".cache/app.ts": "[hidden]\n", "dist/app.js": "[dist]\n",
+                           "tools/gen.py": "[named]\n", "scripts/gen/deep/x.py": "[nested]\n",
+                           "scripts/run.py": "[kept]\n", "src/a_notes.txt": "[not code]\n", "src/b_app.py": "[b]\n",
+                           "src/latin.py": b"x = 'caf\xe9'\n", "Xgen/a.py": "[x first]\n", "genX/a.py": "[x last]\n",
+                           "docs/trace.md": "- Not the build: `tools/`, scripts/gen, Xgen/, genX\n"})
+        build = t.Build(root)
+        for text in ("[in]", "[kept]", "[b]", "x = 'caf"):
+            self.assertIn(text, build.text)
+        for text in ("[hidden]", "[dist]", "[named]", "[nested]", "[not code]", "[x first]", "[x last]"):
+            self.assertNotIn(text, build.text)
+        # the code whose IDs check compares with the spec is read the same way
+        self.assertEqual([rel for rel, _ in t.code_files(root)],
+                         ["scripts/run.py", "src/app.ts", "src/b_app.py", "src/latin.py"])
+
+    def test_reading_stops_at_the_size_limits(self):
+        t = load_trace()
+        limits = (t.BUILD_MAX_FILE, t.BUILD_MAX_TOTAL)
+        self.addCleanup(setattr, t, "BUILD_MAX_FILE", limits[0])
+        self.addCleanup(setattr, t, "BUILD_MAX_TOTAL", limits[1])
+        t.BUILD_MAX_FILE = 8
+        root = self.files({"src/a_big.py": "[big 01]\n", "src/b_fits.py": "[fits1]\n"})
+        build = t.Build(root)
+        self.assertEqual(("[big 01]" in build.text, "[fits1]" in build.text), (False, True))
+        self.assertEqual([rel for rel, _ in t.code_files(root)], ["src/b_fits.py"])
+        t.BUILD_MAX_FILE = limits[0]
+        three = {"src/a.py": "[tx 01]\n", "src/b.py": "[tx 02]\n", "src/c.py": "[tx 03]\n"}
+        for total, read in ((16, 3), (10, 2)):   # a file is read while the text read so far is at most the limit
+            t.BUILD_MAX_TOTAL = total
+            root = self.files(three)
+            build = t.Build(root)
+            self.assertEqual(sum(text in build.text for text in ("[tx 01]", "[tx 02]", "[tx 03]")), read, total)
+            self.assertEqual(len(list(t.code_files(root))), read, total)
+
+    def test_a_key_or_a_file_the_spec_names_is_found(self):
+        t = load_trace()
+        for files in ({"src/a.py": "Auth:Issuer", "src/b.py": "x = 1\n"}, {"src/a.py": "Auth:Issuer"},
+                      {"tests/a_test.py": "Auth:Issuer", "tests/b_test.py": "y = 2\n"}):
+            self.assertTrue(t.in_build("key", "Auth:Issuer", t.Build(self.files(files))), files)
+        build = t.Build(self.files({"infra/main.bicep": "param x string\n", "modules/app.bicep": "param y string\n"}))
+        self.assertTrue(t.in_build("file", "infra/app.bicep", build))   # a file of that name elsewhere counts
+        self.assertFalse(t.in_build("file", "infra/db.bicep", build))
+
+    def test_coverage_leaves_out_hidden_skipped_large_and_unread_files(self):
+        t = load_trace()
+        filler = "# FR-1\n" + "x" * (1_000_000 - len("# FR-1\n") - 1) + "\n"   # exactly 1,000,000 bytes: read
+        root = self.files({"docs/PRD.md": "".join("- **FR-%d** Item %d\n" % (i, i) for i in range(1, 10)),
+                           "tests/README.md": "FR-9\n", "tests/test_a.py": "# FR-2\n",
+                           ".cache/tests/test_b.py": "# FR-3\n", "node_modules/pkg/tests/test_c.py": "# FR-4\n",
+                           "tests/test_latin.py": b"# FR-5 caf\xe9\n", "tests/test_size.py": filler,
+                           "tests/test_over.py": filler.replace("# FR-1", "# FR-6") + "x",
+                           "tests/data.json": '{"id": "FR-7"}\n', "src/lib_latin.rs": b"#[cfg(test)]\n// FR-8 caf\xe9\n"})
+        self.assertEqual(sorted(t.coverage(root, t.load_spec(root, None))), ["FR-1", "FR-2", "FR-5", "FR-8"])
+        self.assertFalse(t.is_test_file(root / "tests" / "data.json", root))
+
+    def test_a_file_that_cannot_be_read_is_skipped_not_the_rest_of_its_folder(self):
+        # a file another process holds open, as antivirus or an editor can on Windows: reading it raises OSError. The
+        # first file read in each folder fails, whatever order the file system lists them in
+        t = load_trace()
+        root = self.files({"docs/PRD.md": "- **FR-1** One\n", "src/a.py": "[one]\n", "src/b.py": "[two]\n",
+                           "tests/a_test.py": "# FR-1\n", "tests/b_test.py": "# FR-1\n"})
+        read_text, failed = pathlib.Path.read_text, set()
+
+        def locked(path, *args, **kwargs):
+            if path.parent.name in ("src", "tests") and path.parent not in failed:
+                failed.add(path.parent)
+                raise PermissionError(13, "in use by another process", str(path))
+            return read_text(path, *args, **kwargs)
+
+        with unittest.mock.patch.object(pathlib.Path, "read_text", locked):
+            build = t.Build(root)
+            self.assertEqual(sum(text in build.text for text in ("[one]", "[two]")), 1)
+            failed.clear()
+            self.assertEqual(sorted(t.coverage(root, t.load_spec(root, None))), ["FR-1"])
+            failed.clear()
+            self.assertEqual([rel for rel, _ in t.code_files(root)], ["src/b.py"])
 
 
 class QuotedTextTest(unittest.TestCase):
@@ -1653,6 +1746,10 @@ class OpenSpecTest(unittest.TestCase):
         rc, out = run(root, "report")
         self.assertIn("| Two-Factor Authentication | The system MUST ask for a one-time code after the password. | "
                       "tests/two_factor_authentication_test.go | covered |", out)
+        # a file whose name names a requirement and that names it on a line too counts once, by that line
+        (root / "tests" / "session_expiration_test.go").write_text("func TestSessionExpiration(t *testing.T) {}\n")
+        self.assertIn("| Session Expiration | The system MUST expire sessions after 15 minutes of inactivity. | "
+                      "tests/session_expiration_test.go:1 | covered |", run(root, "report")[1])
 
     def test_an_id_in_a_requirement_name_names_it_too(self):
         delta = DELTA.replace("### Requirement: Two-Factor Authentication", "### Requirement: FR-10 Two-Factor Authentication")

@@ -491,6 +491,14 @@ class TestNamesTest(unittest.TestCase):
                     "src/features/quiz/total.test.ts", "src/features/quiz/tests/total.py", "features/fixtures/a.json"):
             self.assertTrue(change.test_side(rel), rel)
 
+    def test_dependency_build_and_hidden_folders_hold_neither_tests_nor_code(self):
+        # found by mutation testing: no test held any of these, at any depth
+        for rel in ("dist/tests/t.py", "web/node_modules/pkg/tests/a.js", "node_modules/index.test.js",
+                    ".cache/tests/t.py"):
+            self.assertFalse(change.test_side(rel), rel)
+        for rel in ("node_modules/index.js", "build/app.py", ".cache/app.py"):
+            self.assertFalse(change.code_file(rel), rel)
+
 
 if __name__ == "__main__":
     unittest.main()
