@@ -4,7 +4,7 @@ name: nightly
 # tools/release.py builds main as X.Y.Z-nightly.YYYYMMDDHHMM on the nightly branch, which this job force-pushes.
 on:
   schedule:
-    - cron: "0 19 * * *" # 02:00 WIB
+    - cron: "17 19 * * *" # 02:17 WIB; GitHub drops some scheduled runs at the start of an hour
   workflow_dispatch:
 
 permissions:
