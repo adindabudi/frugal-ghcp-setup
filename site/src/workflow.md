@@ -8,7 +8,7 @@
   <div class="dg-box do"><b>1. The spec</b><small><code>/prd-author</code>, then <code>/adr</code></small><small>Writes <code>docs/PRD.md</code> and <code>docs/adr/</code></small></div>
   <div class="dg-box do"><b>2. The build</b><small><code>/prd-to-release</code></small><small>Writes tests first, then the code</small></div>
   <div class="dg-box do"><b>3. Stronger tests</b><small><code>/tighten-tests</code></small><small>Writes the tests the build missed</small></div>
-  <div class="dg-box do"><b>4. Review and fix</b><small><code>/review-change</code>, then <code>/fix-bug</code></small><small>Writes <code>docs/review.md</code>, then fixes</small></div>
+  <div class="dg-box do"><b>4. Review and fix</b><small>A review in plain words, <code>/review-change</code>, then <code>/fix-bug</code></small><small>Writes <code>docs/review.md</code>, then fixes</small></div>
 </div>
 <figcaption class="dg-note">Afterwards, every change and every bug gets its own chat: <code>/change</code>, <code>/fix-bug</code>.</figcaption>
 </figure>
@@ -21,7 +21,7 @@
 | An FSD as a PDF or Word file | Install `frugal-extras`, attach the file, then type `/prd-author` |
 | A PRD with requirement IDs | `/prd-to-release Build the app from docs/PRD.md.` |
 | User stories | `/prd-author`, followed by the stories and their acceptance criteria, or your backlog's IDs in `docs/PRD.md` ([User stories](#user-stories)) |
-| Code that already exists | `/change`, `/fix-bug` or `/review-change` |
+| Code that already exists | `/change`, `/fix-bug`, or a review in plain words that `/review-change` writes down |
 
 ## Example: Splitbill, from an idea to a release
 
@@ -95,13 +95,21 @@ A build's own tests caught about two thirds of the faults planted in it. One `/t
 
 ### 4. Review, then fix
 
-In a new chat:
+In a new chat, ask for the bugs in plain words, and say what the change claims:
 
 ```text
-/review-change The branch build against main.
+Review the changes since main before they merge. Find the bugs: for each one, give the file, the line and what goes wrong.
+
+The change: the Splitbill build, from docs/PRD.md.
 ```
 
-`/review-change` writes `docs/review.md`, with a severity, a place and a command that shows the problem for each finding. Fix the findings one at a time in the same chat, then merge:
+Then, in the same chat, write the review down:
+
+```text
+/review-change --base main
+```
+
+`/review-change` copies every bug the review named into `docs/review.md`, one finding each with its place and a severity, and runs `review.py check` on it. On 66 pull requests with two planted bugs each, GPT-6 Luna named 0.93 of the bugs this way, as many as with the plain request alone (0.92), and `docs/review.md` kept all 367 bugs the reviews named, for about 0.75 credits a review. A skill that reviewed and wrote the file in one pass named fewer (0.90 against 0.95 on 63 such pull requests) at about 1.3 credits. Fix the findings one at a time in the same chat, then merge:
 
 ```text
 /fix-bug R1 from docs/review.md
@@ -176,7 +184,7 @@ The spec can grow one sprint at a time: each sprint adds its stories to the same
 <li><span><b>The stories.</b> <code>/prd-author Add these stories to docs/PRD.md: &lt;each story with its acceptance criteria&gt;</code>, or write them in with your backlog's IDs (<a href="#user-stories">User stories</a>).</span></li>
 <li><span><b>The build.</b> <code>/prd-to-release Build the requirements in docs/PRD.md that have no test yet.</code></span></li>
 <li><span><b>During the sprint.</b> <code>/change &lt;the story&gt;</code> for a small story or a change to what shipped, and <code>/fix-bug &lt;the symptom, the steps, what you saw and what you expected&gt;</code> for a bug.</span></li>
-<li><span><b>Before the sprint review.</b> <code>/tighten-tests</code>, then <code>/review-change</code>.</span></li>
+<li><span><b>Before the sprint review.</b> <code>/tighten-tests</code>, then a review in plain words that <code>/review-change</code> writes down.</span></li>
 <li><span><b>Before a release.</b> <code>/release-docs</code>.</span></li>
 </ol>
 <figcaption class="dg-note">The next sprint starts again at step 1, in the same <code>docs/PRD.md</code>.</figcaption>

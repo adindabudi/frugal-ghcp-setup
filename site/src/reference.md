@@ -10,7 +10,7 @@ Each skill reads files, asks its questions once, writes files, and ends with a s
 | `/adr` | Architecture decision records (ADRs) for choices that are expensive to undo | `docs/adr/NNNN-*.md` | `adr.py check` passes |
 | `/prd-to-release` | A PRD to a tested release, in milestones when it is big | Tests, code, `docs/trace.md`, `docs/plan.md` | `trace.py check --run` passes |
 | `/tighten-tests` | The tests a later change would need to fail | Tests, and fixes for what they find | The suite and `trace.py check` pass |
-| `/review-change` | A review of a branch before it merges | `docs/review.md` | `review.py check` passes |
+| `/review-change` | Writing down the review the chat just made, before the branch merges | `docs/review.md` | `review.py check` passes |
 | `/fix-bug` | A bug, a failing test, a review finding | A failing test, then the fix | `change.py check` passes |
 | `/change` | A new feature or a change to code that exists | A failing test, then the change | `change.py check` passes |
 | `/release-docs` | README, guides and changelog from the working code | The docs the release needs | `docs_check.py` passes |

@@ -21,7 +21,7 @@
 | A chat gets slow and expensive | A long chat re-sends its whole history, and near the limit it is compacted | Finish the step, commit, and start a new chat |
 | Files of an old run come back | You edited and resent the first prompt, and VS Code restored that run's files | Start over in a new chat instead |
 | A paid turn arrives after the chat seemed finished | A dev server that the agent left running has stopped, and the agent answers that | Before you leave a chat, stop what the agent started in **Background Shells** |
-| `/review` or `/troubleshoot` ran something else | Those are Copilot's built-in commands | Use `/review-change` and `/fix-bug` |
+| `/review` or `/troubleshoot` ran something else | Those are Copilot's built-in commands | For a review, ask for the bugs in plain words, then type `/review-change`; for a bug, `/fix-bug` |
 | The agent says "No questions" and stops | `/prd-to-release` always stops after its question step, so you see its assumptions first | Reply: `Assumptions accepted, no further answers. Continue.` |
 | The agent spends requests on a PDF and reads nothing | The model got the binary file, not its text | Install `frugal-extras` and attach the file to `/prd-author` |
 | Many commands wait for approval | Manual permissions, as recommended | Select **Allow Exact Command in this Session** for the test command and `trace.py` |

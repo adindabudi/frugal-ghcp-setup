@@ -35,13 +35,13 @@ Subagents on premium models made the same work cost **74 to 112 times more**, wi
 </div>
 <div class="do">
 
-Do: one model, one skill
+Do: one model, one review
 
 ```text
-/review-change The branch build against main.
+Review the changes since main before they merge. Find the bugs: for each one, give the file, the line and what goes wrong.
 ```
 
-One pass on the chat's model, with a command that reproduces each finding.
+One pass on the chat's model. Then `/review-change --base main` writes the bugs into `docs/review.md`.
 
 </div>
 </div>

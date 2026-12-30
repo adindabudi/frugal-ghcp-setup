@@ -39,7 +39,7 @@ BUDGETS = {
     "release-docs": 3600,
     "change": 7100,
     "fix-bug": 6300,  # 6,258 bytes: the line on py -3 for Windows (2 Dec 2026)
-    "review-change": 5900,
+    "review-change": 650,  # 580 bytes: the record step only, the review is a plain request (e64, e65)
     "tighten-tests": 3700,
     "docs-lookup": 3700,
     "figma-export": 2300,

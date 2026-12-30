@@ -9,7 +9,15 @@ someone who installed them.
   user story or ADR it serves and why, in a few plain words, so a later chat finds the code by the ID. The agent writes
   nothing about the chat and nothing the code already says, keeps other comments, and fixes one its change makes
   wrong. The rules now add about 320 tokens to each request, up from about 250. Not measured.
-- `frugal`: `/review-change` counts a comment that says something wrong as a Low finding, like a wrong doc.
+- `frugal`: `/review-change` writes down a review instead of making one. Ask for the bugs in plain words in a new
+  chat (`Review the changes since main before they merge. Find the bugs: for each one, give the file, the line and
+  what goes wrong.`), then type `/review-change --base main`: it copies every bug the review named into
+  `docs/review.md`, one finding each, and runs `review.py check`. On 66 pull requests with two planted bugs each,
+  GPT-6 Luna named 0.927 of the bugs this way against 0.917 with the plain request alone, and `docs/review.md` kept
+  all 367 bugs the reviews named, at a median of 0.75 credits a review against 0.35. The skill that reviewed and
+  wrote the file in one pass named fewer (0.902 against 0.952 on 63 such pull requests) at 1.27 to 1.38 credits, as
+  did every shorter text tried that kept the review inside the skill. The skill is the 75 words that were measured,
+  plus the line on `py -3` for Windows.
 - `frugal` and `frugal-gate`: `trace.py check` also lists, without failing, the IDs in the code that are out of
   date: a requirement ID the PRD does not have, and an ADR that `docs/adr/` does not have or marks superseded,
   rejected or deprecated. It reads a requirement ID only as the PRD writes it with a requirement prefix, such as

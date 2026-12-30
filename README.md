@@ -28,7 +28,7 @@ You also need git and Python 3.8 or newer. To check the install, open a new chat
 ## Use
 
 1. Pick **GPT-6 Luna** (Medium) before the first message of every chat.
-2. Run one stage per chat and start it with its skill: `/prd-author`, then `/prd-to-release`, `/tighten-tests` and `/review-change`; later `/change` and `/fix-bug`.
+2. Run one stage per chat and start it with its skill: `/prd-author`, then `/prd-to-release` and `/tighten-tests`; later `/change` and `/fix-bug`. For a review, ask for the bugs in plain words in a new chat, then type `/review-change` to write them down.
 3. Answer the questions in one message. Go by the status line that the checks write: `Done: 9/9 requirements` or `NOT DONE: FR-7 (reason)`.
 
 The [guide](https://adindabudi.github.io/frugal-ghcp-setup/) covers the install, the workflow with an example, do's and don'ts, troubleshooting and the FAQ.
