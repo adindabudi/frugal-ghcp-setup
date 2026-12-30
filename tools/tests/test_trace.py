@@ -570,6 +570,14 @@ class TraceTest(unittest.TestCase):
         self.assertIn("M1 Core: 3", out)
         self.assertNotIn("run the demo", out)
 
+    def test_a_code_block_not_closed_hides_no_milestone_and_plan_names_it(self):
+        plan = "## M1 Core\n- FR-1, FR-2\n```bash\n\n## M2 Rest\n- FR-3\n```bash\n# run the demo\n```\n\n## M3 Last\n- NFR-1\n"
+        rc, out = trace(project({"docs/plan.md": plan}), "plan")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("4/4 requirements named in docs/plan.md", out)
+        self.assertIn("M2 Rest: 1", out)
+        self.assertIn("code block not closed: docs/plan.md:3, before the ```bash at line 7. Close it", out)
+
     def test_plan_without_a_plan_file_says_what_to_write(self):
         rc, out = trace(project({}), "plan")
         self.assertEqual(rc, 2)
@@ -1749,6 +1757,15 @@ class CodeIdTest(unittest.TestCase):
         self.assertIn("review, IDs in the code that are out of date: src/lib.rs:1 FR-3.3 (not in the PRD); src/lib.rs:1 "
                       "FR-4 (not in the PRD)\n", out)
 
+    def test_a_sub_id_the_prd_dropped_is_out_of_date_when_its_parent_is_a_requirement_too(self):
+        prd = "# PRD\n- **FR-1** Show the cart.\n- **FR-3** Payments:\n  - **FR-3.1** Card.\n  - **FR-3.2** Cash.\n"
+        root = project({"src/app.py": "# FR-3.3: a voucher\n# FR-3.1.2: a case of FR-3.1\n# FR-1.2: a case of FR-1\n"
+                                      "# FR-3: payments\n",
+                        "tests/t.py": "# FR-1 FR-3 FR-3.1 FR-3.2\n"}, prd=prd)
+        rc, out = trace(root, "check")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("review, IDs in the code that are out of date: src/app.py:1 FR-3.3 (not in the PRD)\n", out)
+
     def test_with_openspec_only_the_adrs_are_checked(self):
         root = openspec_project({"src/auth.py": "# FR-7, ADR-0001 and ADR-0002: tokens\n", "tests/test_auth.py": OS_TESTS,
                                  "docs/adr/0001-tokens.md": "# 0001. Tokens\n\nStatus: accepted\n"})
@@ -1838,6 +1855,21 @@ class RequirementTextTest(unittest.TestCase):
                "```text\n- **FR-4** Four, after a fence nobody closed.\n")
         rc, out = trace(project({}, prd=prd), "init")
         self.assertEqual([line.split()[0] for line in out.splitlines()[1:]], ["FR-1", "FR-2", "FR-3", "FR-4"])
+
+    def test_a_fence_never_closed_before_another_code_block_hides_no_requirement(self):
+        # FR-1's body lacks its closing fence; the next block opens with a language, or without one
+        for opener, where in (("```json", "3, before the ```json at line 7"), ("```", "9, or one above it")):
+            prd = ("# PRD\n### FR-1 Create a payment\n```json\n{\"amount\": 5}\n\n### FR-2 List payments\n"
+                   "%s\n[{\"amount\": 5}]\n```\n\n### FR-3 Refund a payment\n" % opener)
+            root = project({"tests/test_pay.py": "# FR-1 FR-3\n"}, prd=prd)
+            rc, out = trace(root, "check")
+            self.assertEqual(rc, 1, out)
+            self.assertIn("NO TEST names: FR-2", out)
+            self.assertNotIn("FR-2", run(root, "show", "FR-1")[1])
+            rc, out = run(root, "lint", "--strict")
+            self.assertIn("code block not closed: docs/PRD.md:%s. Close it" % where, out)
+            self.assertIn("the code block at docs/PRD.md:%s." % where.split(",")[0], out)
+            self.assertEqual(rc, 1, out)
 
 
 if __name__ == "__main__":

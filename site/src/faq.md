@@ -75,9 +75,10 @@ It depends on whether the detail changes what the software must do. Edit the fil
 Edited by hand, a rule of a requirement that is already built makes `trace.py check` fail: a quoted text in it that the code does not contain is `SPEC TEXT NOT IN THE BUILD`, and a new requirement is `NO TEST names`. Quoted values after `Example:` are test data and are not looked for in the code.
 
 **Can the PRD or an ADR hold API details, such as a JSON body?**
-Yes. Put a body, a response or a command in a fenced code block (```` ```json ````, ```` ```bash ````) under the requirement: the checks read it as that requirement's text. Three things to watch:
+Yes. Put a body, a response or a command in a fenced code block (```` ```json ````, ```` ```bash ````) under the requirement: the checks read it as that requirement's text. Four things to watch:
 - JSON written in a sentence without backticks counts as text the app must show, so `check` looks for its sample values in the code. Use backticks or a code block.
 - A table that starts each row with a code, such as `| ERR-001 | ... |` on three rows, turns each code into a requirement. Start the row with something else: `| 400 | ERR-001 | ... |`.
+- Close each code block. While one is open, the checks read every code block of that file as Markdown, so a `#` line in one ends a requirement. `trace.py lint`, `trace.py plan` and `adr.py check` name the block to close.
 - In docs other than the PRD, such as an ADR or `docs/api.md`, `docs_check.py` runs every ```` ```console ```` block and compares its output. Use ```` ```bash ```` for a command the reader runs.
 
 **Does it send my code anywhere?**

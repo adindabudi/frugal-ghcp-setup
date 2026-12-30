@@ -23,9 +23,10 @@ someone who installed them.
   requirement short in `show` and in the checks, and a line in it no longer starts a requirement or an ID scheme. A
   table indented under a requirement's list item, such as its fields or error codes, belongs to that requirement. In
   `docs/plan.md`, a `# comment` in a code block no longer starts a milestone. A code block in a list item ends with
-  the item, and one that is never closed hides nothing.
+  the item. A code block that is not closed hides nothing: the file's code blocks are then read as Markdown, as
+  before, and `lint` and `plan` name the block, `lint --strict` and `plan` failing until it is closed.
 - `frugal`: `adr.py check` reads fenced code as text too, so a YAML list or a `## ` line in a code block is no longer
-  an option or a section.
+  an option or a section. A code block that is not closed is a problem it names.
 - The guide's FAQ says what installing a plugin puts in a project (nothing: the rules come with the plugin, and your
   own `.github/copilot-instructions.md` stays as it is) and how to add your own details to the PRD, an ADR or the
   plan. Do's and don'ts has a section on the edits that break a check, such as `Contoh:` for `Example:` or a table

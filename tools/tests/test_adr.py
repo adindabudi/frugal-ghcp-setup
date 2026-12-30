@@ -108,6 +108,21 @@ class AdrTest(unittest.TestCase):
         rc, out = adr(root, "check")
         self.assertEqual(rc, 0, out)
 
+    def test_a_code_block_not_closed_is_a_problem_and_hides_no_section(self):
+        context = "FR-1 keeps notes between runs; NFR-2 needs 1,000 notes read in under 100 ms.\n"
+        option = "2. One JSON file. Undo cost: small now, but a rewrite once notes need queries.\n"
+        broken = FILLED.replace(context, context + "\n```yaml\nnotes: 1000\n").replace(
+            option, option + "\n```yaml\n- name: notes\n```\n")
+        lines = broken.splitlines()
+        first = lines.index("```yaml") + 1
+        second = lines.index("```yaml", first) + 1
+        root = project({"docs/PRD.md": PRD, "docs/adr/0001-store.md": broken})
+        rc, out = adr(root, "check")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("0001-store.md: code block not closed: line %d, before the ```yaml at line %d. Close it"
+                      % (first, second), out)
+        self.assertNotIn("no `## Options` section", out)
+
     def test_requirements_none_is_accepted(self):
         for value in ("none", "None.", "-", "n/a"):
             text = FILLED.replace("Requirements: FR-1, NFR-2", "Requirements: " + value)

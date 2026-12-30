@@ -136,14 +136,19 @@ def named_ids(reqs):
     return list(dict.fromkeys(canon(p, n) for p, n in ID.findall(reqs)))
 
 
-def fence_mask(lines):
-    """For each line, whether it is fenced code or one of its fences, where Markdown structure is only text (a YAML
-    list, `## ` in an example), as trace.py reads it: a fence in a list item ends where the item does, and a fence that
-    is never closed hides nothing."""
+def fence_opener(line):
+    """The FENCE match of a line that can open fenced code, else None (a backtick fence with a backtick after it)."""
+    m = FENCE.match(line.expandtabs(4))
+    return None if not m or m.group(2)[0] == "`" and "`" in m.group(3) else m
+
+
+def fence_blocks(lines):
+    """(mask, problem) for fence_mask, as trace.py finds them: problem is (line number, where) of a code block that was
+    not closed (still open at the end, or open where a fence with a language starts), else None."""
     mask, i = [False] * len(lines), 0
     while i < len(lines):
-        opener = FENCE.match(lines[i].expandtabs(4))
-        if not opener or opener.group(2)[0] == "`" and "`" in opener.group(3):
+        opener = fence_opener(lines[i])
+        if not opener:
             i += 1
             continue
         indent, fence, end = len(opener.group(1)), opener.group(2), None
@@ -156,12 +161,22 @@ def fence_mask(lines):
             if indent and len(line) - len(line.lstrip()) < indent and BLOCK_START.match(line):
                 end = j - 1
                 break
+            other = fence_opener(line)
+            if other and other.group(2).startswith(fence) and other.group(3).strip():
+                return mask, (i + 1, "before the %s%s at line %d" % (other.group(2), other.group(3).split()[0], j + 1))
         if end is None:
-            i += 1
-            continue
+            return mask, (i + 1, "or one above it")
         mask[i:end + 1] = [True] * (end + 1 - i)
         i = end + 1
-    return mask
+    return mask, None
+
+
+def fence_mask(lines):
+    """For each line, whether it is fenced code or one of its fences, where Markdown structure is only text (a YAML
+    list, `## ` in an example), as trace.py reads it: a fence in a list item ends where the item does, and in a file
+    with a code block that is not closed no line is fenced, so a missing fence cannot hide a section."""
+    mask, problem = fence_blocks(lines)
+    return [False] * len(lines) if problem else mask
 
 
 def parse(path):
@@ -210,6 +225,10 @@ def problems_of(path, adr, numbers, ids, have_prd):
     elif adr["number"] != number:
         out.append("title number %s differs from the file name (%s)" % (adr["number"], number))
     text = path.read_text(encoding="utf-8", errors="replace")
+    unclosed = fence_blocks(text.splitlines())[1]
+    if unclosed:
+        out.append("code block not closed: line %d, %s. Close it with its fence on a line of its own; until then, the "
+                   "file's code blocks are read as Markdown." % unclosed)
     left = [p if len(p) <= 40 else p[:37] + "...>" for p in PLACEHOLDERS if p in text]
     if left:
         out.append("template text left: %s" % ", ".join(left))

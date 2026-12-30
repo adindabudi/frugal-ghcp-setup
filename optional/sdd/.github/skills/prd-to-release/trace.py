@@ -644,15 +644,20 @@ BLOCK_START = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|#{1,6}\s|\|)")  # a list ite
 BLOCK_END = re.compile(r"^\s*#{1,6}\s|^ ?\|")
 
 
-def fence_mask(lines):
-    """For each line, whether it is fenced code or one of its fences, where Markdown structure is only text: `# a
-    comment`, `| a pipe` or `- FR-9` in an example. A fence in a list item also ends where the item does, at a less
-    indented list item, heading or table row, and a fence that is never closed hides nothing, so a typo cannot hide
-    the requirements after it."""
+def fence_opener(line):
+    """The FENCE match of a line that can open fenced code, else None (a backtick fence with a backtick after it)."""
+    m = FENCE.match(line.expandtabs(4))
+    return None if not m or m.group(2)[0] == "`" and "`" in m.group(3) else m
+
+
+def fence_blocks(lines):
+    """(mask, problem) for fence_mask. problem is (line number, where) of a code block that was not closed, else None:
+    one still open at the end, or one open where a fence with a language starts (```json in a ``` block). A missing
+    closing fence pairs every later fence with the wrong one, and the block it opens can then hold a requirement."""
     mask, i = [False] * len(lines), 0
     while i < len(lines):
-        opener = FENCE.match(lines[i].expandtabs(4))
-        if not opener or opener.group(2)[0] == "`" and "`" in opener.group(3):
+        opener = fence_opener(lines[i])
+        if not opener:
             i += 1
             continue
         indent, fence, end = len(opener.group(1)), opener.group(2), None
@@ -665,12 +670,39 @@ def fence_mask(lines):
             if indent and len(line) - len(line.lstrip()) < indent and BLOCK_START.match(line):
                 end = j - 1
                 break
+            other = fence_opener(line)
+            if other and other.group(2).startswith(fence) and other.group(3).strip():
+                return mask, (i + 1, "before the %s%s at line %d" % (other.group(2), other.group(3).split()[0], j + 1))
         if end is None:
-            i += 1
-            continue
+            return mask, (i + 1, "or one above it")
         mask[i:end + 1] = [True] * (end + 1 - i)
         i = end + 1
-    return mask
+    return mask, None
+
+
+def fence_mask(lines):
+    """For each line, whether it is fenced code or one of its fences, where Markdown structure is only text: `# a
+    comment`, `| a pipe` or `- FR-9` in an example. A fence in a list item also ends where the item does, at a less
+    indented list item, heading or table row. In a file with a code block that is not closed (fence_blocks), no line
+    is fenced, so a missing fence cannot hide the requirements after it; `lint` and `plan` name the block."""
+    mask, problem = fence_blocks(lines)
+    return [False] * len(lines) if problem else mask
+
+
+def unclosed_fences(paths, root):
+    """[(file, line, where)] of the code blocks that are not closed in these files (fence_blocks)."""
+    out = []
+    for path in paths:
+        try:
+            problem = fence_blocks(path.read_text(encoding="utf-8", errors="replace").splitlines())[1]
+        except OSError:
+            continue
+        if problem:
+            out.append((shown(path, root), problem[0], problem[1]))
+    return out
+
+
+UNCLOSED_HELP = "Close it with its fence on a line of its own; until then, the file's code blocks are read as Markdown."
 
 
 def prd_lines(prds):
@@ -1002,14 +1034,16 @@ def out_of_date_ids(root, spec):
     adrs = adr_states(root)
     if ids is None and adrs is None:
         return []
-    # FR-3.2 belongs to a PRD that has FR-3, and FR-3 groups the FR-3.1 and FR-3.2 it has (but FR-3.3 is not in it)
+    # FR-3 groups the FR-3.1 and FR-3.2 of the PRD, so FR-3.3 is not part of it, even when the PRD has an FR-3 line;
+    # FR-1.2 is a case of an FR-1 that groups none
     groups = {p for rid in spec.known for p in with_parents(rid)[1:]}
     found = collections.OrderedDict()
     for rel, text in code_files(root):
         hits = []
         for m in ids.finditer(text) if ids else ():
             rid = canon(m.group(1), m.group(2))
-            if rid not in groups and not any(p in spec.known for p in with_parents(rid)):
+            if rid not in spec.known and rid not in groups and not any(
+                    p in spec.known and p not in groups for p in with_parents(rid)[1:]):
                 hits.append((m.start(), rid, "not in the PRD"))
         for m in CODE_ADR.finditer(text) if adrs is not None else ():
             number = int(m.group(1) or m.group(2))
@@ -1972,6 +2006,9 @@ def cmd_lint(a, root):
     print("%d requirements in %s" % (len(reqs), spec.label()))
     print("no checkable example (value, quoted text, input -> output): " + (", ".join(no_example) or "none"))
     print("vague words with no number: " + ("; ".join("%s (%s)" % (r, ", ".join(w)) for r, w in vague.items()) or "none"))
+    unclosed = [] if spec.openspec else unclosed_fences(spec.files, root)
+    for rel, number, where in unclosed:
+        print("code block not closed: %s:%d, %s. %s" % (rel, number, where, UNCLOSED_HELP))
     bare = [r for r in reqs if not spec.mention.fullmatch(r)] if spec.match == "id" else []
     if bare:
         print("TRACE_OPENSPEC_MATCH=id" + without_id(spec, bare))
@@ -1991,7 +2028,8 @@ def cmd_lint(a, root):
         # the gate of a stage that writes the PRD (prd-author): an exit code, not advice about questions
         open_items = list(dict.fromkeys(no_example + list(vague))) + ["%s (no ID)" % r for r in bare] + (
             [] if scope else ["out-of-scope section"]) + (
-            ["source items not accounted for in %s" % SOURCE_MAP] if source_open else [])
+            ["source items not accounted for in %s" % SOURCE_MAP] if source_open else []) + [
+            "the code block at %s:%d" % (rel, number) for rel, number, _ in unclosed]
         if open_items:
             print("strict: fix in the PRD: %s. Then run `trace.py lint --strict` again. lint cannot see what the PRD "
                   "leaves out or contradicts." % ", ".join(open_items))
@@ -2170,7 +2208,10 @@ def cmd_plan(a, root):
         print("in more than one milestone (name each ID in one): " + "; ".join(twice))
     if missing:
         print("NOT IN THE PLAN: %s (name each ID; ranges such as FR-1..FR-9 are not expanded)" % ", ".join(missing))
-    return 1 if missing else 0
+    unclosed = unclosed_fences([root / PLAN_FILE], root)
+    for rel, number, where in unclosed:
+        print("code block not closed: %s:%d, %s. %s" % (rel, number, where, UNCLOSED_HELP))
+    return 1 if missing or unclosed else 0
 
 
 SHOW_CAP = 6000  # characters of one section that `show` prints; the rest is named by file and line, never cut silently
