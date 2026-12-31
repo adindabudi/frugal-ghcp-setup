@@ -52,7 +52,8 @@ TRIED = "## Tried"
 # the file rules of trace.py, so both scripts count the same tests
 SKIP_DIRS = {".git", "node_modules", "target", "__pycache__", ".venv", "venv", "dist", "build", ".github", "docs",
              ".pytest_cache"}
-TEST_DIRS = {"test", "tests", "spec", "specs", "__tests__", "e2e", "features", "acceptance"}
+TEST_DIRS = {"test", "tests", "spec", "specs", "__tests__", "e2e", "acceptance"}
+BDD_DIR, APP_DIRS = "features", {"src", "app", "lib"}  # src/features/<name>/ of an app is code, features/ alone is BDD
 TEST_NAME = re.compile(r"(^test_.*|.*_test\.\w+|.*\.test\.\w+|.*\.spec\.\w+|.*Tests?\.(java|cs|kt)|.*_spec\.rb)$")
 SOURCE_EXT = {".py", ".rs", ".go", ".js", ".mjs", ".ts", ".tsx", ".jsx", ".java", ".kt", ".cs", ".rb", ".php", ".sh",
               ".bats", ".feature", ".c", ".cpp", ".swift", ".scala"}
@@ -323,10 +324,17 @@ def in_skipped_dir(rel):
     return any(p in SKIP_DIRS or p.startswith(".") for p in pathlib.PurePosixPath(rel).parts[:-1])
 
 
+def in_test_dir(folders, name):
+    """As trace.py: under a test folder, or under features/ when a Gherkin .feature file or no app source folder is
+    in the path."""
+    return bool(TEST_DIRS.intersection(folders)) or BDD_DIR in folders and (
+        name.endswith(".feature") or not APP_DIRS.intersection(folders))
+
+
 def test_side(rel):
     """A file of the tests: under a test folder or named like a test, any extension (fixtures count)."""
     parts = pathlib.PurePosixPath(rel).parts
-    return not in_skipped_dir(rel) and (any(p in TEST_DIRS for p in parts[:-1]) or bool(TEST_NAME.match(parts[-1])))
+    return not in_skipped_dir(rel) and (in_test_dir(parts[:-1], parts[-1]) or bool(TEST_NAME.match(parts[-1])))
 
 
 def test_code(rel):

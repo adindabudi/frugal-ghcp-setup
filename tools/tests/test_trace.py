@@ -8,6 +8,7 @@ import tempfile
 import shutil
 import time
 import unittest
+import unittest.mock
 import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -448,7 +449,8 @@ class TraceTest(unittest.TestCase):
         for path in ("tests/t.py", "App/tests/t.py", "docs/demo-app/tests/t.py", "src/login.test.ts"):
             self.assertTrue(looks_like_test(path), path)
         for path in ("node_modules/pkg/index.test.js", "web/node_modules/@scope/pkg/tests/a.js",
-                     ".venv/lib/pkg/tests/test_io.py", "venv/lib/pkg/tests/test_x.py", "src/login.ts"):
+                     ".venv/lib/pkg/tests/test_io.py", "venv/lib/pkg/tests/test_x.py", "src/login.ts",
+                     "node_modules/index.test.js"):
             self.assertFalse(looks_like_test(path), path)
 
     def test_only_a_dependency_folder_inside_the_project_leaves_a_test_out(self):
@@ -458,7 +460,7 @@ class TraceTest(unittest.TestCase):
         for path in ("venv/my-app/tests/t.py", "Venv/My-App/tests/t.py", "tests/t.py"):
             self.assertTrue(looks_like_test(path, "venv/my-app/"), path)
         for path in ("venv/my-app/node_modules/pkg/index.test.js", "Venv/My-App/.venv/lib/tests/test_io.py",
-                     "node_modules/pkg/index.test.js"):
+                     "node_modules/pkg/index.test.js", "venv/my-app/node_modules/index.test.js"):
             self.assertFalse(looks_like_test(path, "venv/my-app/"), path)
 
     @unittest.skipIf(shutil.which("git") is None, "needs git")
@@ -1001,6 +1003,203 @@ class SpecTextTest(unittest.TestCase):
         self.assertEqual(t.fragments("events counted: N; duplicates ignored: D; rejected: R"),
                          ["events counted", "duplicates ignored", "rejected"])
         self.assertEqual(t.fragments("Ledger report YYYY-MM"), ["Ledger report"])
+
+
+# Each path is a test, or code, for one reason only, so that every part of the folder rule is held by a case.
+TEST_PATHS = ("tests/t.py", "test/t.py", "spec/calc.rb", "specs/calc.rb", "__tests__/total.js", "e2e/flow.ts",
+              "acceptance/t.py", "src/test/java/Calc.java", "features/steps/quiz_steps.py", "features/support/env.rb",
+              "features/quiz.feature", "web/src/features/quiz.feature", "web/src/features/quiz/Quiz.test.tsx",
+              "web/src/features/quiz/__tests__/total.ts", "app/features/quiz/tests/views.py")
+CODE_PATHS = ("web/src/features/quiz/Quiz.tsx", "app/features/quiz/views.py", "lib/features/quiz/quiz.rb",
+              "packages/features/src/flags.ts", "web/src/features/steps/next.ts", "src/app.py")
+
+
+def load_change():
+    import importlib.util
+    path = ROOT / "optional" / "sdd" / ".github" / "skills" / "change" / "change.py"
+    spec = importlib.util.spec_from_file_location("change_under_test", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class FeatureFolderTest(unittest.TestCase):
+    """features/ holds BDD tests (Gherkin .feature files and their steps), but a feature-sliced app keeps its screens
+    in src/features/<name>/. Read as tests there (a workshop test run, 30 Dec 2026), check found 4 texts those screens
+    show "not in the build", an ID in a comment there would count as a test, and lock guarded the app's code as
+    acceptance tests, so the agent put back dead code it had removed. change.py read them the same way, so /fix-bug
+    took a code fix there for a test."""
+
+    def test_every_reader_of_a_path_says_test_or_code_alike(self):
+        t, change = load_trace(), load_change()
+        root = pathlib.Path(tempfile.mkdtemp())
+        paths = TEST_PATHS + CODE_PATHS
+        for i, rel in enumerate(paths):
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text("[text %02d]\n" % i)
+        build = t.Build(root)
+        read_as_code = {rel for rel, _ in t.code_files(root)}   # where check looks for out-of-date IDs
+        for i, rel in enumerate(paths):
+            test = rel in TEST_PATHS
+            with self.subTest(path=rel):
+                self.assertEqual(t.is_test_file(root / rel, root), test)
+                self.assertEqual(t.looks_like_test(rel), test)
+                # git prints a path from the repository's top: a project in a folder named app/ is read from its own top
+                self.assertEqual(t.looks_like_test("app/" + rel, "app/"), test)
+                self.assertEqual("[text %02d]" % i in build.text, not test)
+                self.assertIn("[text %02d]" % i, build.with_tests)
+                self.assertEqual(rel in read_as_code, not test)
+                self.assertEqual(change.test_side(rel), test)
+                self.assertEqual(change.code_file(rel), not test)
+
+    def test_check_reads_the_screens_of_a_feature_sliced_app_as_the_build(self):
+        rc, out = run(spec_project("", **{"web/src/features/quiz/text.ts": APP}), "check")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("SPEC TEXT", out)
+        app = {"web/src/features/quiz/text.ts": APP + "// FR-4\n"}
+        rc, out = run(spec_project("", tests="# FR-1 FR-2 FR-3 FR-5\n", **app), "check")
+        self.assertEqual(rc, 1)
+        self.assertIn("NO TEST names: FR-4", out)
+        app["web/src/features/quiz/Quiz.test.tsx"] = "// FR-4\n"
+        rc, out = run(spec_project("", tests="# FR-1 FR-2 FR-3 FR-5\n", **app), "check")
+        self.assertEqual(rc, 0, out)
+
+    def test_check_still_reads_a_bdd_features_folder_as_tests(self):
+        rc, out = run(spec_project(tests="", **{"features/steps/quiz_steps.py": ALL_TESTS}), "check")
+        self.assertEqual(rc, 0, out)
+        rc, out = run(spec_project(tests="", **{"web/src/features/quiz.feature": "@FR-1 @FR-2 @FR-3 @FR-4 @FR-5\n"}),
+                      "check")
+        self.assertEqual(rc, 0, out)
+        app = APP.replace('  "failed": "We could not sign you in. Try again.",\n', "")
+        steps = 'then("We could not sign you in. Try again.")\n'
+        rc, out = run(spec_project(app, **{"features/steps/quiz_steps.py": steps}), "check")
+        self.assertEqual(rc, 1)
+        self.assertIn('SPEC TEXT NOT IN THE BUILD: FR-1 "We could not sign you in. Try again."', out)
+
+    @staticmethod
+    def commit(root, message):
+        subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(root), "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", message],
+                       check=True)
+
+    @unittest.skipIf(shutil.which("git") is None, "needs git")
+    def test_lock_guards_bdd_steps_but_not_the_code_of_an_app_features_folder(self):
+        # at the repository's top, and in a folder named like an app's source folder, which git puts in every path
+        for folder in ("", "app"):
+            with self.subTest(folder=folder):
+                files = {"features/steps/quiz_steps.py": "# FR-1 FR-2 FR-3 NFR-1\nassert True\n",
+                         "web/src/features/quiz/api.ts": "export const a = 1;\nexport const b = 2;\n", "README.md": PASS}
+                if folder:
+                    top = pathlib.Path(tempfile.mkdtemp())
+                    root = top / folder
+                    shutil.move(str(project(files)), str(root))
+                else:
+                    top = root = project(files)
+                subprocess.run(["git", "-C", str(top), "init", "-q"], check=True)
+                self.commit(root, "tests")
+                self.assertEqual(trace(root, "lock")[0], 0)
+                (root / "web" / "src" / "features" / "quiz" / "api.ts").write_text("export const a = 1;\n")
+                self.commit(root, "remove dead code")
+                rc, out = trace(root, "check")
+                self.assertEqual(rc, 0, out)
+                self.assertNotIn("LOST LINES", out)
+                self.assertEqual(trace(root, "lock")[0], 0)
+                (root / "features" / "steps" / "quiz_steps.py").write_text("# FR-1 FR-2 FR-3 NFR-1\n")
+                self.commit(root, "weaker")
+                rc, out = trace(root, "check")
+                self.assertEqual(rc, 1, out)
+                self.assertRegex(out, r"(?m)^LOCKED TESTS LOST LINES since [0-9a-f]{12}: (app/)?features/steps/"
+                                      r"quiz_steps\.py \(-1 lines\)$")
+
+
+class BuildScopeTest(unittest.TestCase):
+    """What the text check reads as the build and the coverage reads as tests, held case by case: mutation testing
+    (mutmut 2.5.1, 30 Dec 2026) found these rules with no test that fails when one changes."""
+
+    def files(self, files):
+        root = pathlib.Path(tempfile.mkdtemp())
+        for rel, text in files.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_bytes(text if isinstance(text, bytes) else text.encode("utf-8"))   # exact sizes
+        return root
+
+    def test_the_build_leaves_out_hidden_skipped_and_named_folders(self):
+        t = load_trace()
+        root = self.files({"src/app.ts": "[in]\n", ".cache/app.ts": "[hidden]\n", "dist/app.js": "[dist]\n",
+                           "tools/gen.py": "[named]\n", "scripts/gen/deep/x.py": "[nested]\n",
+                           "scripts/run.py": "[kept]\n", "src/a_notes.txt": "[not code]\n", "src/b_app.py": "[b]\n",
+                           "src/latin.py": b"x = 'caf\xe9'\n", "Xgen/a.py": "[x first]\n", "genX/a.py": "[x last]\n",
+                           "docs/trace.md": "- Not the build: `tools/`, scripts/gen, Xgen/, genX\n"})
+        build = t.Build(root)
+        for text in ("[in]", "[kept]", "[b]", "x = 'caf"):
+            self.assertIn(text, build.text)
+        for text in ("[hidden]", "[dist]", "[named]", "[nested]", "[not code]", "[x first]", "[x last]"):
+            self.assertNotIn(text, build.text)
+        # the code whose IDs check compares with the spec is read the same way
+        self.assertEqual([rel for rel, _ in t.code_files(root)],
+                         ["scripts/run.py", "src/app.ts", "src/b_app.py", "src/latin.py"])
+
+    def test_reading_stops_at_the_size_limits(self):
+        t = load_trace()
+        limits = (t.BUILD_MAX_FILE, t.BUILD_MAX_TOTAL)
+        self.addCleanup(setattr, t, "BUILD_MAX_FILE", limits[0])
+        self.addCleanup(setattr, t, "BUILD_MAX_TOTAL", limits[1])
+        t.BUILD_MAX_FILE = 8
+        root = self.files({"src/a_big.py": "[big 01]\n", "src/b_fits.py": "[fits1]\n"})
+        build = t.Build(root)
+        self.assertEqual(("[big 01]" in build.text, "[fits1]" in build.text), (False, True))
+        self.assertEqual([rel for rel, _ in t.code_files(root)], ["src/b_fits.py"])
+        t.BUILD_MAX_FILE = limits[0]
+        three = {"src/a.py": "[tx 01]\n", "src/b.py": "[tx 02]\n", "src/c.py": "[tx 03]\n"}
+        for total, read in ((16, 3), (10, 2)):   # a file is read while the text read so far is at most the limit
+            t.BUILD_MAX_TOTAL = total
+            root = self.files(three)
+            build = t.Build(root)
+            self.assertEqual(sum(text in build.text for text in ("[tx 01]", "[tx 02]", "[tx 03]")), read, total)
+            self.assertEqual(len(list(t.code_files(root))), read, total)
+
+    def test_a_key_or_a_file_the_spec_names_is_found(self):
+        t = load_trace()
+        for files in ({"src/a.py": "Auth:Issuer", "src/b.py": "x = 1\n"}, {"src/a.py": "Auth:Issuer"},
+                      {"tests/a_test.py": "Auth:Issuer", "tests/b_test.py": "y = 2\n"}):
+            self.assertTrue(t.in_build("key", "Auth:Issuer", t.Build(self.files(files))), files)
+        build = t.Build(self.files({"infra/main.bicep": "param x string\n", "modules/app.bicep": "param y string\n"}))
+        self.assertTrue(t.in_build("file", "infra/app.bicep", build))   # a file of that name elsewhere counts
+        self.assertFalse(t.in_build("file", "infra/db.bicep", build))
+
+    def test_coverage_leaves_out_hidden_skipped_large_and_unread_files(self):
+        t = load_trace()
+        filler = "# FR-1\n" + "x" * (1_000_000 - len("# FR-1\n") - 1) + "\n"   # exactly 1,000,000 bytes: read
+        root = self.files({"docs/PRD.md": "".join("- **FR-%d** Item %d\n" % (i, i) for i in range(1, 10)),
+                           "tests/README.md": "FR-9\n", "tests/test_a.py": "# FR-2\n",
+                           ".cache/tests/test_b.py": "# FR-3\n", "node_modules/pkg/tests/test_c.py": "# FR-4\n",
+                           "tests/test_latin.py": b"# FR-5 caf\xe9\n", "tests/test_size.py": filler,
+                           "tests/test_over.py": filler.replace("# FR-1", "# FR-6") + "x",
+                           "tests/data.json": '{"id": "FR-7"}\n', "src/lib_latin.rs": b"#[cfg(test)]\n// FR-8 caf\xe9\n"})
+        self.assertEqual(sorted(t.coverage(root, t.load_spec(root, None))), ["FR-1", "FR-2", "FR-5", "FR-8"])
+        self.assertFalse(t.is_test_file(root / "tests" / "data.json", root))
+
+    def test_a_file_that_cannot_be_read_is_skipped_not_the_rest_of_its_folder(self):
+        # a file another process holds open, as antivirus or an editor can on Windows: reading it raises OSError. The
+        # first file read in each folder fails, whatever order the file system lists them in
+        t = load_trace()
+        root = self.files({"docs/PRD.md": "- **FR-1** One\n", "src/a.py": "[one]\n", "src/b.py": "[two]\n",
+                           "tests/a_test.py": "# FR-1\n", "tests/b_test.py": "# FR-1\n"})
+        read_text, failed = pathlib.Path.read_text, set()
+
+        def locked(path, *args, **kwargs):
+            if path.parent.name in ("src", "tests") and path.parent not in failed:
+                failed.add(path.parent)
+                raise PermissionError(13, "in use by another process", str(path))
+            return read_text(path, *args, **kwargs)
+
+        with unittest.mock.patch.object(pathlib.Path, "read_text", locked):
+            build = t.Build(root)
+            self.assertEqual(sum(text in build.text for text in ("[one]", "[two]")), 1)
+            failed.clear()
+            self.assertEqual(sorted(t.coverage(root, t.load_spec(root, None))), ["FR-1"])
+            failed.clear()
+            self.assertEqual([rel for rel, _ in t.code_files(root)], ["src/b.py"])
 
 
 class QuotedTextTest(unittest.TestCase):
@@ -1547,6 +1746,10 @@ class OpenSpecTest(unittest.TestCase):
         rc, out = run(root, "report")
         self.assertIn("| Two-Factor Authentication | The system MUST ask for a one-time code after the password. | "
                       "tests/two_factor_authentication_test.go | covered |", out)
+        # a file whose name names a requirement and that names it on a line too counts once, by that line
+        (root / "tests" / "session_expiration_test.go").write_text("func TestSessionExpiration(t *testing.T) {}\n")
+        self.assertIn("| Session Expiration | The system MUST expire sessions after 15 minutes of inactivity. | "
+                      "tests/session_expiration_test.go:1 | covered |", run(root, "report")[1])
 
     def test_an_id_in_a_requirement_name_names_it_too(self):
         delta = DELTA.replace("### Requirement: Two-Factor Authentication", "### Requirement: FR-10 Two-Factor Authentication")
