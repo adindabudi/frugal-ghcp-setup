@@ -1,0 +1,40 @@
+name: rerun
+
+# GitHub-hosted Macs have been short since November 2026: a macOS job can wait about 15 minutes for a runner and then
+# be cancelled before its first step ("The job was not acquired by Runner of type hosted even after multiple
+# attempts"). Another label does not help: on 30 Dec 2026 both macos-26 and macos-15 failed this way.
+# When every job that did not pass in a ci run never got a runner, this runs those jobs again, up to three times.
+# A job that ran and failed is never run again.
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  rerun:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Run again the jobs that never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100")
+          failed='.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")'
+          ran=$(jq -r "$failed | select((.runner_id // 0) > 0 or ((.steps // []) | length) > 0) | .name" <<<"$jobs")
+          never=$(jq -r "$failed | select((.runner_id // 0) == 0 and ((.steps // []) | length) == 0) | .name" <<<"$jobs")
+          if [ -n "$ran" ]; then
+            printf 'Not run again, because these jobs ran and failed:\n%s\n' "$ran"
+          elif [ -z "$never" ]; then
+            echo "No job failed."
+          else
+            printf 'Attempt %s, because these jobs never got a runner:\n%s\n' "$((ATTEMPT + 1))" "$never"
+            gh run rerun "$RUN_ID" --failed
+          fi

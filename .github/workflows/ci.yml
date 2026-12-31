@@ -42,8 +42,8 @@ jobs:
           - {name: "Linux arm64", runner: ubuntu-24.04-arm}
           - {name: "Windows x64", runner: windows-2025}
           - {name: "Windows arm64", runner: windows-11-arm}
-          # on 30 Dec 2026 GitHub could not start a macos-26 arm64 runner, twice, for lack of capacity
-          - {name: "macOS arm64", runner: macos-15}
+          # GitHub-hosted Macs have been short since November 2026; rerun.yml runs again a job that never got one.
+          - {name: "macOS arm64", runner: macos-26}
           - {name: "macOS x64", runner: macos-26-intel}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

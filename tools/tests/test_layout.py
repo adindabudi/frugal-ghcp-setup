@@ -11,9 +11,11 @@ class LayoutTest(unittest.TestCase):
                        if p.is_file() and "__pycache__" not in p.parts)
         # plugin/marketplace.json only lists the opt-in plugins; Copilot reads nothing from it in this repository.
         # plugin/channel.json is only on the prerelease and nightly branches, where tools/release.py names the channel.
-        # workflows/ publish the guide, the releases and the nightly channel; Copilot reads nothing from them either.
+        # workflows/ run the tests (again when a job never got a runner) and publish the guide, the releases and the
+        # nightly channel; Copilot reads nothing from them either.
         expected = [".github/copilot-instructions.md", ".github/plugin/marketplace.json", ".github/workflows/ci.yml",
-                    ".github/workflows/nightly.yml", ".github/workflows/pages.yml", ".github/workflows/release.yml"]
+                    ".github/workflows/nightly.yml", ".github/workflows/pages.yml", ".github/workflows/release.yml",
+                    ".github/workflows/rerun.yml"]
         if (ROOT / ".github" / "plugin" / "channel.json").is_file():
             expected.append(".github/plugin/channel.json")
         self.assertEqual(files, sorted(expected))
